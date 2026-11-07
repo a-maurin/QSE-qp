@@ -1,0 +1,9 @@
+=== COMMENT METTRE À JOUR LE TABLEAU DE BORD ===
+
+1. Connectez-vous à l'ENSAP et téléchargez vos nouvelles fiches de paie.
+2. Laissez-les dans votre dossier "Téléchargements" (ou "Downloads").
+3. Lancement :
+   - Sous Windows : double-cliquez sur "Lancer_QSE-qp.bat"
+   - Sous Linux : lancez "./Lancer_QSE-qp.sh" (ou double-cliquez dessus)
+
+Le programme va automatiquement récupérer vos fiches, mettre à jour les calculs et ouvrir votre tableau de bord dans votre navigateur.

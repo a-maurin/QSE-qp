@@ -1,0 +1,34 @@
+# Dossiers ignorés pour confidentialité et tests
+.agents/
+doc/
+fichiers_sources/
+test/
+vGO/archive/
+vGO/scratch/
+
+# Données personnelles et caches générés
+data.json
+index.html
+vGO/cache_extractions.json
+cache_extractions.json
+
+# Configuration locale personnelle
+config.txt
+vGO/config.txt
+
+# Archive d'empaquetage
+QSE-qp_pack.zip
+
+# Logs
+*.log
+vGO/*.log
+**/*.log
+
+# Binaires et dépendances tierces lourdes
+vGO/QSE-qp
+vGO/QSE-qp.exe
+*.exe
+*.exe~
+vGO/utils/
+
+.fuse_hidden*

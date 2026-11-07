@@ -1,0 +1,522 @@
+/*
+ * Copyright (C) 2026 Maurin Aguirre
+ * Preservation of Author Attribution and Legal Notices:
+ * QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
+ */
+
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var numRegex = regexp.MustCompile(`\b\d+[\s\x{00A0}\x{202F}\d]*[,\.]\d{2}\b`)
+
+func resolveCachePath() string {
+	candidates := []string{"cache_extractions.json", "vGO/cache_extractions.json", "../cache_extractions.json"}
+	for _, c := range candidates {
+		if _, err := os.Stat(c); err == nil {
+			return c
+		}
+	}
+	if _, err := os.Stat("vGO"); err == nil && !strings.HasSuffix(filepath.Clean(mustGetWd()), "vGO") {
+		return filepath.Join("vGO", "cache_extractions.json")
+	}
+	return "cache_extractions.json"
+}
+
+func loadCache(cachePath string) *AppCache {
+	cache := &AppCache{
+		Files:    make(map[string]PDFCacheEntry),
+		InseeIPC: make(map[string]float64),
+	}
+	if data, err := os.ReadFile(cachePath); err == nil {
+		_ = json.Unmarshal(data, cache)
+	}
+	return cache
+}
+
+func saveCache(cache *AppCache, cachePath string) {
+	if cache == nil {
+		return
+	}
+	data, err := json.MarshalIndent(cache, "", "  ")
+	if err == nil {
+		_ = os.WriteFile(cachePath, data, 0644)
+	}
+}
+
+func getPDFText(filePath string, pdftotextPath string, cache *AppCache) (string, error) {
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return "", err
+	}
+	base := filepath.Base(filePath)
+	if cache != nil && cache.Files != nil {
+		if entry, ok := cache.Files[base]; ok {
+			if entry.Size == info.Size() && entry.ModTime.Equal(info.ModTime()) && len(entry.Text) > 0 {
+				return entry.Text, nil
+			}
+		}
+	}
+
+	if pdftotextPath == "" {
+		return "", fmt.Errorf("pdftotext non disponible et fichier %s absent du cache", base)
+	}
+
+	cmd := exec.Command(pdftotextPath, "-layout", filePath, "-")
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("erreur extraction pdftotext: %w", err)
+	}
+	text := string(out)
+
+	if cache != nil {
+		if cache.Files == nil {
+			cache.Files = make(map[string]PDFCacheEntry)
+		}
+		cache.Files[base] = PDFCacheEntry{
+			Size:    info.Size(),
+			ModTime: info.ModTime(),
+			Text:    text,
+		}
+	}
+	return text, nil
+}
+
+func getValueForCode(text string, code string, nextCode string, window int) *float64 {
+	pos := strings.Index(text, code)
+	if pos == -1 {
+		return nil
+	}
+
+	start := pos + len(code)
+	end := start + window
+	if end > len(text) {
+		end = len(text)
+	}
+	sub := text[start:end]
+
+	if nextCode != "" {
+		nextPos := strings.Index(sub, nextCode)
+		if nextPos != -1 {
+			sub = sub[:nextPos]
+		}
+	}
+
+	matches := numRegex.FindAllString(sub, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+
+	clean := strings.ReplaceAll(matches[0], " ", "")
+	clean = strings.ReplaceAll(clean, "\u00A0", "")
+	clean = strings.ReplaceAll(clean, "\u202F", "")
+	clean = strings.ReplaceAll(clean, ",", ".")
+
+	val, err := strconv.ParseFloat(clean, 64)
+	if err != nil {
+		return nil
+	}
+	return &val
+}
+
+func getSumForCode(text string, code string, window int) *float64 {
+	var total float64
+	found := false
+	offset := 0
+
+	for {
+		pos := strings.Index(text[offset:], code)
+		if pos == -1 {
+			break
+		}
+		absPos := offset + pos
+		start := absPos + len(code)
+		end := start + window
+		if end > len(text) {
+			end = len(text)
+		}
+		sub := text[start:end]
+
+		matches := numRegex.FindAllString(sub, -1)
+		if len(matches) > 0 {
+			clean := strings.ReplaceAll(matches[0], " ", "")
+			clean = strings.ReplaceAll(clean, "\u00A0", "")
+			clean = strings.ReplaceAll(clean, "\u202F", "")
+			clean = strings.ReplaceAll(clean, ",", ".")
+
+			if val, err := strconv.ParseFloat(clean, 64); err == nil {
+				total += val
+				found = true
+			}
+		}
+		offset = absPos + len(code)
+		if offset >= len(text) {
+			break
+		}
+	}
+
+	if !found {
+		return nil
+	}
+	return &total
+}
+
+func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath string) *DashboardData {
+	text, err := getPDFText(filePath, pdftotextPath, cache)
+	if err != nil {
+		log.Printf("Erreur d'extraction sur %s: %v", filePath, err)
+		return nil
+	}
+
+	basename := filepath.Base(filePath)
+	parts := strings.Split(basename, "_")
+	if len(parts) < 4 {
+		log.Printf("Format de fichier non reconnu: %s", basename)
+		return nil
+	}
+	year := parts[0]
+	monthNum := parts[1]
+	dateKey := fmt.Sprintf("%s-%s", year, monthNum)
+
+	monthName := strings.Split(parts[3], ".")[0]
+	monthYear := fmt.Sprintf("%s %s", strings.ToUpper(monthName), year)
+
+	traitementBrut := getSumForCode(text, "101000", 150)
+	if traitementBrut == nil {
+		traitementBrut = getSumForCode(text, "211000", 150)
+	}
+	if traitementBrut == nil {
+		traitementBrut = getSumForCode(text, "211100", 150)
+	}
+	if traitementBrut == nil {
+		traitementBrut = getSumForCode(text, "200000", 150)
+	}
+	var tBrut float64
+	if traitementBrut != nil {
+		tBrut = *traitementBrut
+	}
+
+	netAvant := getValueForCode(text, "011100", "011300", 300)
+	netSocial := getValueForCode(text, "011300", "558000", 300)
+
+	impot := getValueForCode(text, "558000", "", 300)
+	impotVal := parseFloatSafe(impot)
+
+	var netPaye *float64
+	pos := strings.Index(strings.ToUpper(text), "NET À PAYER")
+	if pos != -1 {
+		runeIdx := len([]rune(text[:pos]))
+		textRunes := []rune(text)
+		endIdx := runeIdx + 150
+		if endIdx > len(textRunes) {
+			endIdx = len(textRunes)
+		}
+		subStr := string(textRunes[runeIdx:endIdx])
+		match := numRegex.FindString(subStr)
+		if match != "" {
+			clean := strings.ReplaceAll(match, " ", "")
+			clean = strings.ReplaceAll(clean, "\u00A0", "")
+			clean = strings.ReplaceAll(clean, "\u202F", "")
+			clean = strings.ReplaceAll(clean, ",", ".")
+			if val, err := strconv.ParseFloat(clean, 64); err == nil {
+				netPaye = &val
+			}
+		}
+	}
+
+	if netPaye == nil {
+		if netAvant != nil {
+			np := *netAvant - impotVal
+			netPaye = &np
+		} else {
+			np := 0.0
+			netPaye = &np
+		}
+	}
+
+	sft := parseFloatSafe(getSumForCode(text, "104000", 150))
+	acompte := parseFloatSafe(getSumForCode(text, "800011", 150))
+
+	netPayeAjuste := *netPaye
+	if config.AjusterAcompte {
+		netPayeAjuste = *netPaye + acompte
+	}
+
+	netSocialVal := parseFloatSafe(netSocial)
+	netAvantVal := parseFloatSafe(netAvant)
+
+	var totalPrimesBrut float64
+	var totalPonctuelPrimesNet float64
+	var totalPonctuelPrimesBrut float64
+	var isrFixe float64
+	var isrResults float64
+
+	if val := getSumForCode(text, "202468", 150); val != nil {
+		isrFixe = *val
+	}
+	if val := getSumForCode(text, "202470", 150); val != nil {
+		isrResults = *val
+	}
+
+	for _, prime := range config.Primes {
+		if val := getSumForCode(text, prime.Code, 150); val != nil {
+			valFloat := *val
+			if prime.Code == "800011" {
+				// acompte déjà traité
+			} else {
+				totalPrimesBrut += valFloat
+				if prime.Exceptional {
+					totalPonctuelPrimesNet += valFloat * prime.NetRate
+					if prime.Code != "202470" {
+						totalPonctuelPrimesBrut += valFloat
+					}
+				}
+				if prime.Code == "202468" && isrFixe == 0 {
+					isrFixe = valFloat
+				} else if prime.Code == "202470" && isrResults == 0 {
+					isrResults = valFloat
+				}
+			}
+		}
+	}
+
+	brutTotal := round(tBrut + sft + totalPrimesBrut)
+
+	var smic float64
+	if dateKey < "2024-11" {
+		smic = round(1766.92 * 0.78)
+	} else {
+		smic = 1426.30
+	}
+
+	var ipc *float64
+	if val, ok := ipcData[dateKey]; ok {
+		v := val
+		ipc = &v
+	}
+
+	sftNet := 0.0
+	if config.ExclureSft {
+		sftNet = sft * (1.0 - (TauxCSGDeductible+TauxCSGNonDeductible+TauxCRDS)*AbattementFraisPro)
+	}
+
+	var noteCorrection string
+	if corr, ok := config.Corrections[dateKey]; ok {
+		if corr.NetPaye != nil {
+			netPayeAjuste = *corr.NetPaye
+		}
+		if corr.NetSocial != nil {
+			netSocialVal = *corr.NetSocial
+		}
+		if corr.NetAvantImpot != nil {
+			netAvantVal = *corr.NetAvantImpot
+		}
+		noteCorrection = corr.Comment
+	}
+
+	pointIndice := getPointIndice(dateKey)
+	resQSE := CalculerNetQSE(tBrut, totalPrimesBrut, sft)
+
+	var tibTE, primesTE, baseIfseTE, complTE, ciaTE float64
+	var noteAlerte string
+	if tBrut > 0 {
+		inmQSE := int(math.Round(tBrut / pointIndice))
+		gradeTarget := config.TeGradeCible
+		if gradeTarget == "" || gradeTarget == "TE" {
+			gradeTarget = "B1"
+		}
+
+		cible, ok := lookupTEConfig(gradeTarget, inmQSE)
+		if ok {
+			tibTE = float64(cible.InmTE) * pointIndice
+			switch config.TeGroupeCible {
+			case 1:
+				baseIfseTE = cible.IfseG1
+			case 2:
+				baseIfseTE = cible.IfseG2
+			default:
+				baseIfseTE = cible.IfseG3
+			}
+
+			switch strings.ToUpper(config.TeComplement) {
+			case "IDF":
+				complTE = cible.ComplIDF
+			case "BMI":
+				complTE = cible.ComplBMI
+			default:
+				complTE = 0.0
+			}
+		} else {
+			tibTE = tBrut
+			baseIfseTE = 1122.96
+			logAudit(fmt.Sprintf("Erreur: INM QSE %d introuvable dans toute la grille TE", inmQSE))
+			noteAlerte = fmt.Sprintf("Alerte: INM %d non répertorié", inmQSE)
+		}
+
+		ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
+		ciaTE = ciaAnnuel / 12.0
+		primesTE = baseIfseTE + complTE + ciaTE
+	}
+
+	sftTE := 0.0
+	if !config.ExclureSft {
+		sftTE = sft
+	}
+
+	resTE := CalculerNetTE(tibTE, primesTE, sftTE, 0.0)
+
+	netRecurrentVal := round(netAvantVal - (sftNet + totalPonctuelPrimesNet))
+	if netRecurrentVal <= 0 && netPayeAjuste > 0 {
+		netRecurrentVal = round(netPayeAjuste - sftNet)
+	}
+
+	if tBrut == 0 && noteAlerte == "" {
+		if netPayeAjuste <= 0 && netAvantVal <= 0 {
+			noteAlerte = "Bulletin atypique (traitement indiciaire brut absent, net perçu nul)"
+		} else {
+			noteAlerte = "Bulletin accessoire (indemnités ou rappels sans traitement indiciaire)"
+		}
+	}
+
+	data := &DashboardData{
+		Date:                    dateKey,
+		MonthYear:               monthYear,
+		TraitementBrut:          tBrut,
+		IsrFixe:                 isrFixe,
+		IsrResultats:            isrResults,
+		Sft:                     sft,
+		Primes:                  round(totalPrimesBrut - isrFixe - isrResults),
+		PrimesPonctuelles:       round(totalPonctuelPrimesBrut),
+		BrutTotal:               brutTotal,
+		NetAvantImpot:           netAvantVal,
+		NetSocial:               netSocialVal,
+		ImpotSource:             impotVal,
+		NetPaye:                 netPayeAjuste,
+		Ipc:                     ipc,
+		PointIndice:             pointIndice,
+		SmicNet:                 smic,
+		NetRecurrent:            netRecurrentVal,
+		NoteCorrection:          noteCorrection,
+		NoteAlerte:              noteAlerte,
+		SimulatedNetQSE:         round(resQSE.NetAPayer),
+		SimulatedNetTE:          round(resTE.NetAPayer),
+		SimulatedBrutBaseTE:     round(tibTE),
+		SimulatedIndemnitaireTE: round(baseIfseTE + complTE + ciaTE),
+		SimulatedIfseTE:         round(baseIfseTE),
+		SimulatedComplTE:        round(complTE),
+		SimulatedCiaTE:          round(ciaTE),
+	}
+
+	return data
+}
+
+func moveFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	if _, err = io.Copy(out, in); err != nil {
+		return err
+	}
+	in.Close()
+	return os.Remove(src)
+}
+
+func normalizePDFName(name string) string {
+	stdRegex := regexp.MustCompile(`^(\d{4})_(\d{2})_BP_([A-Za-z0-9àâäéèêëîïôöùûüç-]+)\.pdf$`)
+	if stdRegex.MatchString(name) {
+		return name
+	}
+
+	monthNames := map[string]string{
+		"01": "janvier", "02": "fevrier", "03": "mars", "04": "avril",
+		"05": "mai", "06": "juin", "07": "juillet", "08": "aout",
+		"09": "septembre", "10": "octobre", "11": "novembre", "12": "decembre",
+	}
+
+	ensapRegex := regexp.MustCompile(`^BP[_-](\d{4})(\d{2})[_A-Za-z0-9-]*\.pdf$`)
+	if matches := ensapRegex.FindStringSubmatch(name); len(matches) == 3 {
+		year := matches[1]
+		month := matches[2]
+		mName, ok := monthNames[month]
+		if !ok {
+			mName = "inconnu"
+		}
+		return fmt.Sprintf("%s_%s_BP_%s.pdf", year, month, mName)
+	}
+	return ""
+}
+
+func importPDFs(pdfDir string, config AppConfig) int {
+	importedCount := 0
+
+	// 1. Drag & drop / arguments de ligne de commande
+	for _, arg := range os.Args[1:] {
+		if strings.HasSuffix(strings.ToLower(arg), ".pdf") {
+			basename := filepath.Base(arg)
+			destName := normalizePDFName(basename)
+			if destName == "" {
+				destName = basename
+			}
+			destPath := filepath.Join(pdfDir, destName)
+			if _, err := os.Stat(destPath); err == nil {
+				continue
+			}
+			if err := moveFile(arg, destPath); err != nil {
+				log.Printf("Erreur déplacement fichier drag&drop %s : %v", arg, err)
+			} else {
+				log.Printf("Fichier importé (drag&drop) : %s -> %s", basename, destName)
+				importedCount++
+			}
+		}
+	}
+
+	// 2. Scan multiplateforme des dossiers de téléchargement
+	candidateDirs := getCandidateDownloadDirs(config)
+	for _, dir := range candidateDirs {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, f := range files {
+			if !f.IsDir() {
+				name := f.Name()
+				destName := normalizePDFName(name)
+				if destName != "" {
+					destPath := filepath.Join(pdfDir, destName)
+					if _, err := os.Stat(destPath); err == nil {
+						continue
+					}
+					srcPath := filepath.Join(dir, name)
+					if err := moveFile(srcPath, destPath); err != nil {
+						log.Printf("Erreur déplacement fichier %s : %v", name, err)
+					} else {
+						log.Printf("Fichier importé depuis %s : %s -> %s", dir, name, destName)
+						importedCount++
+					}
+				}
+			}
+		}
+	}
+	return importedCount
+}

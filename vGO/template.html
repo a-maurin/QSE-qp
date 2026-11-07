@@ -1,0 +1,3742 @@
+<!--
+  Copyright (C) 2026 Maurin Aguirre
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  Section 7b Additional Requirement:
+  Preservation of Author Attribution and Legal Notices:
+  QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
+-->
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QSE : les inégalités face au coût de la vie</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Press+Start+2P&display=swap"
+        rel="stylesheet">
+    <style>
+        .logo-pixel-neon {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 2rem;
+            color: #f8fafc;
+            text-transform: uppercase;
+            text-shadow:
+                0 0 4px rgba(59, 130, 246, 0.6),
+                0 0 12px rgba(96, 165, 250, 0.5),
+                0 0 24px rgba(244, 63, 94, 0.4);
+            letter-spacing: -1px;
+            animation: neon-pulse 2s infinite alternate;
+            user-select: none;
+            display: inline-block;
+            white-space: nowrap;
+            border: 3px solid #f43f5e;
+            padding: 8px 12px;
+            box-shadow:
+                0 0 8px rgba(244, 63, 94, 0.5),
+                inset 0 0 8px rgba(244, 63, 94, 0.5);
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 4px;
+        }
+
+        @keyframes neon-pulse {
+            0% {
+                text-shadow:
+                    0 0 4px rgba(59, 130, 246, 0.6),
+                    0 0 12px rgba(96, 165, 250, 0.5),
+                    0 0 24px rgba(244, 63, 94, 0.4);
+                border-color: #f43f5e;
+                box-shadow:
+                    0 0 8px rgba(244, 63, 94, 0.5),
+                    inset 0 0 8px rgba(244, 63, 94, 0.5);
+            }
+
+            100% {
+                text-shadow:
+                    0 0 6px rgba(59, 130, 246, 0.8),
+                    0 0 16px rgba(96, 165, 250, 0.7),
+                    0 0 32px rgba(244, 63, 94, 0.6);
+                border-color: #3b82f6;
+                box-shadow:
+                    0 0 12px rgba(59, 130, 246, 0.7),
+                    inset 0 0 12px rgba(59, 130, 246, 0.7);
+            }
+        }
+
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --surface-solid: #1e293b;
+            --input-bg: rgba(15, 23, 42, 0.6);
+            --th-bg: #0f172a;
+            --hover-bg: rgba(255, 255, 255, 0.02);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --color-salary: #3b82f6;
+            --color-ipc: #f43f5e;
+            --color-power: #10b981;
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --dropdown-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f1f5f9;
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --surface-solid: #ffffff;
+            --input-bg: rgba(241, 245, 249, 0.9);
+            --th-bg: #e2e8f0;
+            --hover-bg: rgba(0, 0, 0, 0.03);
+            --border-color: rgba(0, 0, 0, 0.1);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --shadow: 0 8px 24px 0 rgba(148, 163, 184, 0.25);
+            --dropdown-shadow: 0 16px 36px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+        }
+
+        [data-theme="light"] .logo-pixel-neon {
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        [data-theme="light"] .btn-warning {
+            color: #92400e !important;
+            background: rgba(245, 158, 11, 0.18) !important;
+            border-color: rgba(245, 158, 11, 0.5) !important;
+        }
+
+        [data-theme="light"] .btn-info {
+            color: #1e40af !important;
+            background: rgba(59, 130, 246, 0.18) !important;
+            border-color: rgba(59, 130, 246, 0.5) !important;
+        }
+
+        [data-theme="light"] .btn-danger {
+            color: #991b1b !important;
+            background: rgba(239, 68, 68, 0.18) !important;
+            border-color: rgba(239, 68, 68, 0.5) !important;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+            box-sizing: border-box;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 540px;
+            max-height: 88vh;
+            overflow-y: auto;
+            padding: 1.8rem;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            color: var(--text-primary);
+            box-sizing: border-box;
+        }
+        [data-theme="light"] .modal-content {
+            background: #ffffff;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .modal-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .modal-close-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        [data-theme="light"] .modal-close-btn:hover {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .modal-section {
+            background: rgba(30, 41, 59, 0.4);
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1.2rem;
+            border: 1px solid var(--border-color);
+        }
+        [data-theme="light"] .modal-section {
+            background: rgba(241, 245, 249, 0.7);
+            border-color: rgba(0, 0, 0, 0.08);
+        }
+
+        .modal-title {
+            margin-bottom: 1rem;
+            color: #fcd34d;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.5rem;
+        }
+        [data-theme="light"] .modal-title {
+            color: #d97706;
+        }
+
+        .modal-section-title {
+            font-size: 0.95rem;
+            color: #60a5fa;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+        [data-theme="light"] .modal-section-title {
+            color: #2563eb;
+        }
+
+        .modal-control {
+            width: 100%;
+            padding: 0.55rem;
+            border-radius: 6px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .modal-control:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+        select.modal-control option {
+            background: var(--bg-color);
+            color: var(--text-primary);
+        }
+
+        .modal-preview-box {
+            font-size: 0.8rem;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.1);
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 0.8rem;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+        [data-theme="light"] .modal-preview-box {
+            color: #0369a1;
+            background: rgba(2, 132, 199, 0.08);
+            border-color: rgba(2, 132, 199, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(244, 63, 94, 0.15) 0%, transparent 40%);
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #3b82f6, #60a5fa, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.025em;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        /* Dashboard Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            width: 100%;
+        }
+
+        @media (min-width: 1200px) {
+            #card-reforme-qse {
+                grid-column: span 2;
+            }
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease, border-color 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+        }
+
+        .metric-card.salary::before {
+            background-color: var(--color-salary);
+        }
+
+        .metric-card.ipc::before {
+            background-color: var(--color-ipc);
+        }
+
+        .metric-card.power::before {
+            background-color: var(--color-power);
+        }
+
+        .metric-card.avg::before {
+            background-color: #a855f7;
+        }
+
+        .metric-card.loss::before {
+            background-color: #ef4444;
+        }
+
+        .metric-card.effort::before {
+            background-color: #f59e0b;
+        }
+
+        .metric-card.te-gap::before {
+            background-color: #ec4899;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 0.25rem;
+        }
+
+        .metric-subtext {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .metric-subtext span {
+            font-weight: 600;
+        }
+
+        .kpi-badge {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+            margin-bottom: 0.35rem;
+        }
+
+        .metric-value-dual {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 0.35rem;
+        }
+
+        .dual-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .dual-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .up {
+            color: #10b981;
+        }
+
+        .down {
+            color: #f43f5e;
+        }
+
+        /* Visualization Section */
+        .chart-section {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: var(--shadow);
+            margin-bottom: 2rem;
+        }
+
+        .chart-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .chart-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .btn-group {
+            display: flex;
+            background: var(--input-bg);
+            padding: 0.25rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .btn.active {
+            background: var(--color-salary);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .select-base {
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .select-base:hover {
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .toggle-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.4rem 0.85rem;
+            border-radius: 20px;
+            font-size: 0.825rem;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+
+        .toggle-pill:hover {
+            border-color: var(--color-salary);
+            color: var(--text-primary);
+        }
+
+        .toggle-pill.active {
+            background: rgba(59, 130, 246, 0.12);
+            border-color: var(--color-salary);
+            color: var(--color-salary);
+        }
+
+        .toggle-pill input {
+            display: none;
+        }
+
+        .chart-controls-global {
+            position: relative;
+            z-index: 50;
+        }
+
+        .dropdown-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .filter-months-dropdown {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            z-index: 100;
+            background: var(--surface-solid);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--dropdown-shadow);
+            width: 320px;
+            max-width: min(320px, calc(100vw - 32px));
+            max-height: 400px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-size: 0.85rem;
+        }
+
+        .filter-months-header {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: var(--input-bg);
+        }
+
+        .filter-months-list {
+            padding: 6px;
+            overflow-y: auto;
+            max-height: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .filter-month-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .filter-month-item:hover {
+            background: var(--input-bg);
+        }
+
+        .filter-month-item label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .filter-month-item input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .filter-btn-sm {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .filter-btn-sm:hover {
+            border-color: var(--color-salary);
+            color: var(--color-salary);
+        }
+
+        .row-masked {
+            opacity: 0.6;
+        }
+
+        .info-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            cursor: help;
+            margin-left: 2px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 450px;
+            width: 100%;
+        }
+
+        /* Table & Data Section */
+        .data-section {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: var(--shadow);
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 350px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background: var(--th-bg);
+            padding: 1rem;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.95rem;
+        }
+
+        tr:hover td {
+            background: var(--hover-bg);
+        }
+
+        /* Utility classes */
+        .bold {
+            font-weight: 600;
+        }
+
+        /* Responsiveness & Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        .line-charts-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 60% 40%;
+            }
+
+            .metrics-grid {
+                grid-column: span 2;
+            }
+
+            .line-charts-container {
+                grid-column: 1;
+            }
+
+            .breakdown-wrapper {
+                grid-column: 2;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .chart-controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .chart-wrapper {
+                height: 350px;
+            }
+        }
+
+        .hidden-screen {
+            height: 0 !important;
+            overflow: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        /* Print stylesheet */
+        @page {
+            size: A4 landscape;
+            margin: 0.4cm;
+        }
+
+        @media print {
+            .hidden-screen {
+                height: auto !important;
+                overflow: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+            }
+
+            body {
+                background: white !important;
+                color: #0f172a !important;
+                background-image: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                min-height: auto !important;
+                font-size: 10px !important;
+            }
+
+            .container {
+                max-width: 100% !important;
+                width: 100% !important;
+                height: 194mm !important;
+                max-height: 194mm !important;
+                display: grid !important;
+                grid-template-columns: calc(50% - 1.5mm) calc(50% - 1.5mm) !important;
+                grid-template-rows: 10mm 174mm !important;
+                row-gap: 10mm !important;
+                column-gap: 3mm !important;
+                overflow: hidden !important;
+                padding: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            header {
+                grid-column: 1 / span 2 !important;
+                grid-row: 1 !important;
+                height: 10mm !important;
+                margin: 0 !important;
+                padding: 0 1mm !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+            }
+
+            header h1 {
+                background: none !important;
+                -webkit-text-fill-color: #0f172a !important;
+                color: #0f172a !important;
+                margin: 0 !important;
+                font-size: 1.1rem !important;
+            }
+
+            header p {
+                font-size: 0.68rem !important;
+                color: #64748b !important;
+                margin: 0 !important;
+            }
+
+            .dashboard-grid {
+                grid-column: 1 / span 2 !important;
+                grid-row: 2 !important;
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                grid-template-rows: 52mm 117mm !important;
+                gap: 5mm !important;
+                height: 174mm !important;
+                box-sizing: border-box !important;
+            }
+
+            .metrics-grid {
+                grid-column: 1 !important;
+                grid-row: 1 !important;
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                grid-template-rows: repeat(2, 1fr) !important;
+                gap: 2mm !important;
+                height: 52mm !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            .metric-card {
+                background: #f8fafc !important;
+                color: #0f172a !important;
+                border: 1px solid #e2e8f0 !important;
+                box-shadow: none !important;
+                padding: 3px 4px 3px 7px !important;
+                border-radius: 6px !important;
+                height: 100% !important;
+                max-height: 100% !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                position: relative !important;
+                overflow: hidden !important;
+            }
+
+            .metric-card::before {
+                display: block !important;
+                width: 3.5px !important;
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                bottom: 0 !important;
+                border-radius: 6px 0 0 6px !important;
+            }
+
+            .metric-card.te-gap {
+                height: 100% !important;
+            }
+
+            #card-reforme-qse {
+                grid-column: span 2 !important;
+                border: 1px dashed #3b82f6 !important;
+                background: #f0f7ff !important;
+            }
+
+            .kpi-badge {
+                display: inline-block !important;
+                font-size: 0.48rem !important;
+                font-weight: 700 !important;
+                text-transform: uppercase !important;
+                letter-spacing: 0.03em !important;
+                padding: 1px 3px !important;
+                border-radius: 3px !important;
+                background: #e2e8f0 !important;
+                color: #475569 !important;
+                line-height: 1 !important;
+                margin-bottom: 1px !important;
+                width: fit-content !important;
+            }
+
+            .metric-label {
+                font-size: 0.58rem !important;
+                font-weight: 700 !important;
+                text-transform: uppercase !important;
+                letter-spacing: 0.02em !important;
+                color: #475569 !important;
+                margin-bottom: 1px !important;
+                line-height: 1.05 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+
+            .metric-value {
+                font-size: 0.95rem !important;
+                font-weight: 800 !important;
+                margin-bottom: 1px !important;
+                line-height: 1.05 !important;
+                white-space: nowrap !important;
+            }
+
+            .metric-value.up {
+                color: #059669 !important;
+            }
+
+            .metric-value.down {
+                color: #e11d48 !important;
+            }
+
+            .metric-subtext {
+                font-size: 0.50rem !important;
+                line-height: 1.1 !important;
+                color: #64748b !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+
+            .metric-subtext div {
+                font-size: 0.48rem !important;
+                margin-top: 1px !important;
+                line-height: 1 !important;
+            }
+
+            .metric-value-dual {
+                gap: 1px !important;
+                margin-bottom: 1px !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+
+            .dual-row {
+                font-size: 0.72rem !important;
+                font-weight: 700 !important;
+                line-height: 1.05 !important;
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: baseline !important;
+            }
+
+            .dual-label {
+                font-size: 0.52rem !important;
+                font-weight: 600 !important;
+                color: #64748b !important;
+                text-transform: uppercase !important;
+            }
+
+            .breakdown-wrapper {
+                grid-column: 1 !important;
+                grid-row: 2 !important;
+                background: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 8px !important;
+                padding: 2.5mm !important;
+                box-shadow: none !important;
+                height: 117mm !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 1mm !important;
+            }
+
+            .breakdown-wrapper > div:first-child {
+                font-size: 0.78rem !important;
+                font-weight: 700 !important;
+                margin-bottom: 1mm !important;
+                color: #0f172a !important;
+                text-align: center !important;
+            }
+
+            .breakdown-wrapper > div:last-child {
+                display: flex !important;
+                flex-direction: row !important;
+                width: 100% !important;
+                justify-content: space-around !important;
+                align-items: stretch !important;
+                gap: 2mm !important;
+            }
+
+            .breakdown-wrapper > div:last-child > div {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                flex: 1 !important;
+                min-width: 0 !important;
+            }
+
+            .breakdown-wrapper > div:last-child > div > div:first-child {
+                font-size: 0.72rem !important;
+                font-weight: 700 !important;
+                color: #334155 !important;
+                margin-bottom: 1px !important;
+                text-align: center !important;
+            }
+
+            #breakdown-info,
+            #breakdown-te-info {
+                color: #475569 !important;
+                font-size: 0.64rem !important;
+                margin-bottom: 1.5mm !important;
+                text-align: center !important;
+                line-height: 1.15 !important;
+            }
+
+            .breakdown-wrapper div[style*="height: 200px"] {
+                height: 76mm !important;
+                max-height: 76mm !important;
+                width: 100% !important;
+                position: relative !important;
+            }
+
+            .breakdown-wrapper div {
+                color: #0f172a !important;
+            }
+
+            .line-charts-container {
+                grid-column: 2 !important;
+                grid-row: 1 / span 2 !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 5mm !important;
+                background: transparent !important;
+                border: none !important;
+                border-radius: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                height: 174mm !important;
+                box-sizing: border-box !important;
+            }
+
+            .chart-box {
+                display: block !important;
+                background: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 8px !important;
+                padding: 2.5mm 3mm !important;
+                height: 84.5mm !important;
+                box-sizing: border-box !important;
+            }
+
+            .chart-header-print {
+                display: block !important;
+                font-family: 'Outfit', sans-serif !important;
+                font-size: 0.75rem !important;
+                font-weight: 700 !important;
+                color: #0f172a !important;
+                margin-bottom: 1mm !important;
+                text-align: left !important;
+            }
+
+            .chart-wrapper {
+                height: 72mm !important;
+                position: relative !important;
+            }
+
+            .chart-wrapper canvas {
+                height: 100% !important;
+                width: 100% !important;
+                max-height: 100% !important;
+                max-width: 100% !important;
+            }
+
+            .chart-controls-global,
+            .select-base,
+            .btn-group,
+            header button,
+            #smooth-3m-label,
+            #exclude-primes-label,
+            .read-guide,
+            .data-section,
+            #readme-modal,
+            #breakdown-month-select {
+                display: none !important;
+            }
+
+            #print-month-name {
+                display: inline !important;
+            }
+        }
+
+        /* Styles pour la modale README */
+        #readme-content h1,
+        #readme-content h2,
+        #readme-content h3 {
+            margin-top: 1.5rem;
+            margin-bottom: 1rem;
+            color: #60a5fa;
+        }
+
+        #readme-content p {
+            margin-bottom: 1rem;
+        }
+
+        #readme-content ul,
+        #readme-content ol {
+            margin-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        #readme-content li {
+            margin-bottom: 0.5rem;
+        }
+
+        #readme-content code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        #readme-content pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+        }
+
+        #readme-content a {
+            color: #3b82f6;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <header
+            style="position: relative; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1.5rem; text-align: left;">
+                <div class="logo-pixel-neon">QSE-qp</div>
+                <div>
+                    <h1>Les inégalités face au coût de la vie</h1>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                <button id="theme-toggle" onclick="toggleTheme()" class="btn"
+                    style="background: var(--input-bg); color: var(--text-primary); border: 1px solid var(--border-color); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    <span id="theme-icon">☀️</span> <span id="theme-text">Thème Clair</span>
+                </button>
+                <button onclick="document.getElementById('settings-modal').style.display='flex'" class="btn btn-warning"
+                    style="background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    ⚙️ Paramétrage
+                </button>
+                <button onclick="document.getElementById('readme-modal').style.display='flex'" class="btn btn-info"
+                    style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    📖 Aide / Tutoriel
+                </button>
+                <button onclick="window.print()" class="btn"
+                    style="background: var(--color-power); color: white; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); border: none; padding: 0.6rem 1.2rem; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    Exporter en PDF
+                </button>
+                <button id="btn-reload-pdfs" onclick="triggerReloadPDFs()" class="btn"
+                    style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.4); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;"
+                    title="Détecter et intégrer les nouveaux bulletins téléchargés">
+                    📥 Actualiser les bulletins
+                </button>
+                <button
+                    onclick="fetch('/api/shutdown', {method: 'POST'}).then(() => { window.open('', '_self', ''); window.close(); })"
+                    class="btn btn-danger"
+                    style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    🛑 Arrêter le serveur
+                </button>
+            </div>
+        </header>
+
+        <!-- Global controls bar (on screen only) -->
+        <div class="chart-controls-global"
+            style="position: relative; z-index: 50; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 16px; background: var(--card-bg); backdrop-filter: blur(12px); padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow);">
+            <!-- Partie Gauche : Sélecteurs principaux & Options -->
+            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; flex-grow: 1;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span
+                        style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.02em;">Début
+                        de période :</span>
+                    <span class="info-badge" title="Point de départ du graphique et base 100 de référence pour le salaire">ℹ</span>
+                    <select id="start-point" class="select-base" onchange="changeStartPoint()"></select>
+                </div>
+
+                <div style="height: 20px; width: 1px; background: var(--border-color); display: inline-block;"></div>
+
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span
+                        style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.02em;">Référence
+                        prix :</span>
+                    <span class="info-badge" title="Période de référence pour le calcul de l'indice d'inflation INSEE">ℹ</span>
+                    <select id="inflation-base" class="select-base" onchange="changeInflationBase(this.value)">
+                        <option value="2026-01">Janvier 2026 (Hist.)</option>
+                        <option value="2025-01">Janvier 2025 (Hist.)</option>
+                        <option value="2024-01">Janvier 2024 (Point zéro)</option>
+                        <option value="2023-01">Janvier 2023 (+2.9% en Janv 24)</option>
+                        <option value="2022-01">Janvier 2022 (+9.2% en Janv 24)</option>
+                        <option value="2021-01">Janvier 2021 (+12.4% en Janv 24)</option>
+                        <option value="2020-01" selected>Janvier 2020 (Avant-COVID, +12.7% en Janv 24)</option>
+                    </select>
+                </div>
+
+                <div style="height: 20px; width: 1px; background: var(--border-color); display: inline-block;"></div>
+
+                <!-- Pilules d'options -->
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <label id="smooth-3m-label" class="toggle-pill" title="Lisse visuellement les anomalies ponctuelles de paie sur 3 mois glissants sans altérer les données réelles">
+                        <input type="checkbox" id="smooth-3m" onchange="toggleSmooth3M()">
+                        <span>🌊 Lissage (3 mois)</span>
+                    </label>
+
+                    <label id="exclude-primes-label" class="toggle-pill">
+                        <input type="checkbox" id="exclude-primes" onchange="togglePrimes()">
+                        <span>🎯 Exclure primes</span>
+                    </label>
+
+                    <!-- Filtrer les mois -->
+                    <div class="dropdown-wrapper">
+                        <button type="button" id="btn-filter-months" class="toggle-pill" onclick="toggleFilterMonthsDropdown(event)" title="Sélectionner les mois visibles sur les graphiques et indicateurs">
+                            <span>📅 Filtrer mois (<span id="masked-months-count">0 masqué</span>)</span>
+                        </button>
+                        <div id="filter-months-dropdown" class="filter-months-dropdown" style="display: none;">
+                            <div class="filter-months-header">
+                                <span style="font-weight: 600;">Mois visibles</span>
+                                <div style="display: flex; gap: 4px;">
+                                    <button type="button" class="filter-btn-sm" onclick="showAllMonths()">Tout afficher</button>
+                                    <button type="button" class="filter-btn-sm" onclick="hideAnomalousMonths()" title="Masque les bulletins avec alerte (ex. rappels sans traitement)">Masquer anomalies</button>
+                                </div>
+                            </div>
+                            <div id="filter-months-list" class="filter-months-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Partie Droite : Type d'affichage -->
+            <div class="btn-group" style="flex-shrink: 0;">
+                <button class="btn active" data-mode="index" onclick="switchMode('index')">Évolution comparée (Base
+                    100)</button>
+                <button class="btn" data-mode="value" onclick="switchMode('value')">Valeurs réelles (Euros et
+                    IPC)</button>
+            </div>
+        </div>
+
+        <!-- Dashboard layout grid -->
+        <div class="dashboard-grid">
+
+            <!-- Metrics Summary Cards (Column 1 on print) -->
+            <div class="metrics-grid">
+                <div class="metric-card salary" title="Évolution moyenne de votre salaire net (lissé sur 12 mois) entre le début et la fin de la sélection active.">
+                    <span class="kpi-badge">Période active</span>
+                    <div class="metric-label">Évolution Salaire Net</div>
+                    <div class="metric-value" id="val-salary-evo">+0.0%</div>
+                    <div class="metric-subtext">Lissé sur 12 mois | Depuis <span id="val-salary-start">Janvier 2024</span></div>
+                </div>
+                <div class="metric-card ipc" title="Hausse du coût de la vie (INSEE) sur la période sélectionnée (lissage 12m). Le sous-texte indique également l'inflation globale depuis la référence historique.">
+                    <span class="kpi-badge">Période active</span>
+                    <div class="metric-label">Inflation Cumulée (IPC)</div>
+                    <div class="metric-value" id="val-ipc-evo">+0.0%</div>
+                    <div class="metric-subtext">Coût de la vie sur la période</div>
+                </div>
+                <div class="metric-card power" title="Vraie évolution de votre pouvoir d'achat net sur la période sélectionnée : compare l'évolution de votre salaire à celle de l'inflation. S'il est négatif, le coût de la vie a grimpé plus vite que votre rémunération.">
+                    <span class="kpi-badge">Période active</span>
+                    <div class="metric-label">Pouvoir d'Achat Réel</div>
+                    <div class="metric-value" id="val-power-evo">+0.0%</div>
+                    <div class="metric-subtext">Évolution du pouvoir d'achat net</div>
+                </div>
+                <div class="metric-card avg" title="La Moyenne est la somme totale divisée par le nombre de mois. La Médiane représente votre salaire habituel (50% au-dessus, 50% en-dessous), insensible aux primes ponctuelles.">
+                    <span class="kpi-badge">Période active</span>
+                    <div class="metric-label">Moyenne & Médiane</div>
+                    <div class="metric-value-dual">
+                        <div class="dual-row"><span class="dual-label">Moyenne</span> <span id="val-avg-only">0 €</span></div>
+                        <div class="dual-row"><span class="dual-label">Médiane</span> <span id="val-med-only">0 €</span></div>
+                    </div>
+                    <div class="metric-subtext">Moyenne globale / Médiane habituelle</div>
+                </div>
+                <div class="metric-card loss" id="card-loss" title="Somme cumulée en euros perdue ou gagnée si votre salaire de départ avait exactement suivi l'inflation chaque mois.">
+                    <span class="kpi-badge">Période active</span>
+                    <div class="metric-label" id="label-loss">Gain / Perte cumulé</div>
+                    <div class="metric-value down" id="val-loss-cumulated">-0,00 €</div>
+                    <div class="metric-subtext" id="subtext-loss">Bilan par rapport à l'inflation</div>
+                </div>
+
+                <div class="metric-card te-gap" title="Différence de rémunération nette fiscale entre votre situation de contractuel et celle d'un fonctionnaire titulaire équivalent.">
+                    <span class="kpi-badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899;">Comparatif Statut</span>
+                    <div class="metric-label">Écart vs Titulaire (TE)</div>
+                    <div class="metric-value down" id="val-te-gap">-0,00 €</div>
+                    <div class="metric-subtext">Dernier mois : <span id="val-te-gap-mensuel">-0,00 €</span> / mois</div>
+                </div>
+                <div class="metric-card" id="card-reforme-qse" style="border: 2px dashed var(--color-salary); cursor: help;" title="Simulation de la réforme indiciaire QSE">
+                    <span class="kpi-badge" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">Simulation Réforme</span>
+                    <div class="metric-label" style="color: var(--color-salary);">Projection Réforme QSE</div>
+                    <div class="metric-value" id="val-reforme-net">0,00 €</div>
+                    <div class="metric-subtext">Écart restant vs Titulaire : <span id="val-reforme-gap"
+                            style="font-weight:bold;">-0,00 €</span></div>
+                </div>
+            </div>
+
+            <!-- Line Charts (Column 2 on print) -->
+            <div class="line-charts-container">
+                <div class="chart-box index-chart-box">
+                    <div class="chart-header-print" style="display: none;">Évolution comparée (Base 100)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="evolutionChartIndex"></canvas>
+                    </div>
+                </div>
+                <div class="chart-box value-chart-box hidden-screen">
+                    <div class="chart-header-print" style="display: none;">Valeurs réelles (Euros & IPC)</div>
+                    <div class="chart-wrapper">
+                        <canvas id="evolutionChartValue"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Breakdown Section (Column 1, Row 2 on print) -->
+            <div class="breakdown-wrapper"
+                style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--card-bg); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 16px; box-shadow: var(--shadow);">
+                <div
+                    style="font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem; text-align: center; color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                    Composition du Salaire —
+                    <select id="breakdown-month-select"
+                        style="background: var(--input-bg); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.25rem 0.6rem; font-family: 'Outfit', sans-serif; font-size: 0.85rem; cursor: pointer;"></select>
+                    <span id="print-month-name" style="display: none;"></span>
+                </div>
+                <div style="display: flex; gap: 1.5rem; width: 100%; justify-content: space-around; flex-wrap: wrap;">
+                    <div style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
+                        <div
+                            style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-secondary);">
+                            Agent Contractuel</div>
+                        <div id="breakdown-info"
+                            style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center; line-height: 1.4;">
+                        </div>
+                        <div style="position: relative; width: 100%; height: 200px;">
+                            <canvas id="breakdownChart"></canvas>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
+                        <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: #ec4899;">
+                            Équivalent Fonctionnaire (TE)</div>
+                        <div id="breakdown-te-info"
+                            style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center; line-height: 1.4;">
+                            Cliquez sur le graphique principal.
+                        </div>
+                        <div style="position: relative; width: 100%; height: 200px;">
+                            <canvas id="breakdownTeChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <details
+            style="margin-top: 1.5rem; padding: 1.25rem; background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 12px; cursor: pointer;">
+            <summary style="font-weight: 600; color: #60a5fa; display: flex; align-items: center; gap: 8px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+                Afficher les données syndicales (Comparatif QSE vs Fonctionnaire)
+            </summary>
+            <div style="margin-top: 1rem; cursor: default; overflow-x: auto; color: var(--text-primary);">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color);">
+                            <th style="padding: 8px;">Statut</th>
+                            <th style="padding: 8px;">INM</th>
+                            <th style="padding: 8px;">Salaire brut mensuel (Base)</th>
+                            <th style="padding: 8px;">Indemnitaire brut mensuel</th>
+                            <th style="padding: 8px;">Total Brut</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 8px; color: #3b82f6;">QSE</td>
+                            <td style="padding: 8px;">412</td>
+                            <td style="padding: 8px;">2 028,18 €</td>
+                            <td style="padding: 8px;">456,67 €</td>
+                            <td style="padding: 8px; font-weight: bold; color: #ef4444;">2 484,85 €</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px;">Fonctionnaire TE (8ème ech., Gr. 3)</td>
+                            <td style="padding: 8px;">420</td>
+                            <td style="padding: 8px;">2 067,57 €</td>
+                            <td style="padding: 8px;">1 139,63 €</td>
+                            <td style="padding: 8px; font-weight: bold; color: #ef4444;">3 207,20 €</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem; text-align: right;">
+                    Différence mensuelle : -722.35 € (-29%)</p>
+            </div>
+        </details>
+
+        <div class="read-guide"
+            style="margin-top: 1.5rem; padding: 1.25rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.04); border-radius: 12px; font-size: 0.9rem; line-height: 1.5;">
+            <h4
+                style="font-weight: 600; margin-bottom: 0.75rem; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                💡 Guide rapide de lecture :
+            </h4>
+            <ul
+                style="list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+                <li style="display: flex; gap: 10px; align-items: flex-start;">
+                    <span
+                        style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #3b82f6; margin-top: 4px; flex-shrink: 0;"></span>
+                    <span><strong>Salaire :</strong> Votre paye nette (réelle ou récurrente selon le filtre).</span>
+                </li>
+                <li style="display: flex; gap: 10px; align-items: flex-start;">
+                    <span
+                        style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #f43f5e; margin-top: 4px; flex-shrink: 0;"></span>
+                    <span><strong>Inflation générale (IPC) :</strong> L'indice INSEE de l'évolution générale des prix à
+                        la consommation.</span>
+                </li>
+
+                <li style="display: flex; gap: 10px; align-items: flex-start;">
+                    <span
+                        style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #2dd4bf; margin-top: 4px; flex-shrink: 0;"></span>
+                    <span><strong>SMIC Net :</strong> Référence nationale de l'évolution du salaire minimum (temps plein
+                        35h).</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Multi-year Comparison Section -->
+        <div class="data-section" style="margin-bottom: 2rem;">
+            <div class="table-header">
+                <div class="chart-title">📊 Synthèse & Projection Pluriannuelle (Maintien QSE vs Réforme 2027 vs Corps TE)</div>
+            </div>
+            <div id="multiyear-comparison-container" class="table-wrapper">
+                <!-- Dynamically generated comparison table -->
+            </div>
+        </div>
+
+        <!-- Detailed Data Table -->
+        <div class="data-section">
+            <div class="table-header">
+                <div class="chart-title">Historique des données de rémunération</div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Période</th>
+                            <th>Traitement Brut</th>
+                            <th>Net Social</th>
+                            <th>Impôt à la Source</th>
+                            <th>Net Payé</th>
+                            <th>TE Brut Base</th>
+                            <th>TE Indem. Brut</th>
+                            <th>SMIC Net</th>
+                            <th>Indice IPC (Base 2025)</th>
+                            <th>Index Pouvoir d'Achat</th>
+                            <th style="text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table-body">
+                        <!-- Inserted dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer style="margin-top: 2rem; padding: 1.5rem; text-align: center; font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border-color);">
+            QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
+        </footer>
+    </div>
+
+    <!-- Modal README -->
+    <div id="readme-modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; backdrop-filter: blur(5px);">
+        <div
+            style="background:var(--bg-color); width:90%; max-width:800px; max-height:85vh; overflow-y:auto; border:1px solid var(--border-color); border-radius:16px; padding:2.5rem; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);">
+            <button onclick="document.getElementById('readme-modal').style.display='none'"
+                style="position:absolute; top:15px; right:20px; background:transparent; border:none; color:var(--text-secondary); font-size:2rem; cursor:pointer; line-height:1; transition: color 0.2s;">&times;</button>
+            <div id="readme-content" style="color:var(--text-primary); line-height: 1.6; font-size: 1.05rem;">
+                <!-- Contenu rendu par Marked.js -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Marked.js -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        function getChartColors() {
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            return {
+                textColor: isLight ? '#475569' : '#94a3b8',
+                gridColor: isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                doughnutBorder: isLight ? '#ffffff' : '#0f172a'
+            };
+        }
+
+        function updateChartsTheme() {
+            const { textColor, gridColor, doughnutBorder } = getChartColors();
+            [chartIndex, chartValue].forEach(chart => {
+                if (!chart) return;
+                if (chart.options.plugins?.legend?.labels) {
+                    chart.options.plugins.legend.labels.color = textColor;
+                }
+                if (chart.options.scales) {
+                    Object.values(chart.options.scales).forEach(scale => {
+                        if (scale.ticks && scale.id !== 'y-salary' && scale.id !== 'y-ipc') {
+                            scale.ticks.color = textColor;
+                        }
+                        if (scale.grid && scale.grid.drawOnChartArea !== false) {
+                            scale.grid.color = gridColor;
+                        }
+                    });
+                }
+                chart.update();
+            });
+
+            [breakdownChart, breakdownTeChart].forEach(chart => {
+                if (!chart) return;
+                if (chart.options.plugins?.legend?.labels) {
+                    chart.options.plugins.legend.labels.color = textColor;
+                }
+                if (chart.data.datasets[0]) {
+                    chart.data.datasets[0].borderColor = doughnutBorder;
+                }
+                chart.update();
+            });
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeUI(newTheme);
+            updateChartsTheme();
+        }
+
+        function updateThemeUI(theme) {
+            const icon = document.getElementById('theme-icon');
+            const text = document.getElementById('theme-text');
+            if (theme === 'light') {
+                if (icon) icon.textContent = '🌙';
+                if (text) text.textContent = 'Thème Sombre';
+            } else {
+                if (icon) icon.textContent = '☀️';
+                if (text) text.textContent = 'Thème Clair';
+            }
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeUI(savedTheme);
+        }
+
+        initTheme();
+
+        const CONFIG = {
+            ETABLISSEMENT: "{{ETABLISSEMENT}}" || "OFB",
+            CATEGORIE_QSE: "{{CATEGORIE_QSE}}" || "B1",
+            TE_GRADE_CIBLE: "{{TE_GRADE_CIBLE}}",
+            TE_GROUPE_CIBLE: parseInt("{{TE_GROUPE_CIBLE}}") || 3,
+            TE_COMPLEMENT: "{{TE_COMPLEMENT}}",
+            TE_CIA_MODE: "{{TE_CIA_MODE}}",
+            TE_CIA_NIVEAU_POSTE: "{{TE_CIA_NIVEAU_POSTE}}",
+            TE_CIA_NIVEAU_PERF: parseInt("{{TE_CIA_NIVEAU_PERF}}") || 3,
+            TE_TAUX_NET: parseFloat("{{TE_TAUX_NET}}") || 0.8144,
+            TE_CIA_ANNUEL: parseFloat("{{TE_CIA_ANNUEL}}") || 250.0,
+            EXCLURE_SFT: "{{EXCLURE_SFT}}" === "true",
+            REFORME_HAUSSE_SOCLE: parseFloat("{{REFORME_HAUSSE_SOCLE}}") || 545.0,
+            REFORME_HAUSSE_VARIABLE: parseFloat("{{REFORME_HAUSSE_VARIABLE}}") || 275.0,
+            REFORME_PRIME_RISQUE: "{{REFORME_PRIME_RISQUE}}" === "true",
+            REFORME_MODULATION: parseFloat("{{REFORME_MODULATION}}") || 0.0,
+            SIM_INDICE: "{{SIM_INDICE}}",
+            SIM_SFT: "{{SIM_SFT}}",
+            SIM_ISR: "{{SIM_ISR}}",
+            SIM_TAUX_PAS: "{{SIM_TAUX_PAS}}"
+        };
+
+        const REFORME_BAREMES = {
+            "A+2": { socle_ofb: 5170, socle_pnx: 5300, var: 3700, risque: 0, label: "A+2 (Directeur / ICPEF)", te_grade: "B3" },
+            "A+1": { socle_ofb: 4070, socle_pnx: 4200, var: 800, risque: 0, label: "A+1 (Cadre Dirigeant / IPEF)", te_grade: "B3" },
+            "A2":  { socle_ofb: 2570, socle_pnx: 2700, var: 335, risque: 0, label: "A2 (Cadre Supérieur / IDTPE)", te_grade: "B3" },
+            "A1":  { socle_ofb: 2170, socle_pnx: 2300, var: 500, risque: 0, label: "A1 (Cadre / ITPE)", te_grade: "B2" },
+            "B2":  { socle_ofb: 475,  socle_pnx: 625,  var: 175, risque: 2500, label: "B2 (Technicien Sup. / TSCDD)", te_grade: "B2" },
+            "B1":  { socle_ofb: 545,  socle_pnx: 725,  var: 275, risque: 2500, label: "B1 (Technicien / SACDD / TE)", te_grade: "B1" },
+            "C2":  { socle_ofb: 445,  socle_pnx: 625,  var: 135, risque: 1800, label: "C2 (Agent Technique Principal)", te_grade: "B1" },
+            "C1":  { socle_ofb: 1375, socle_pnx: 1575, var: 235, risque: 1800, label: "C1 (Agent Administratif / Tech.)", te_grade: "B1" }
+        };
+
+        // Embedded JSON data parsed from fiches/
+        const rawData = [{{ RAW_DATA }}];
+        const GRILLE_TE_DATA = {{GRILLE_TE_JSON}} || {};
+        const originalRawData = JSON.parse(JSON.stringify(rawData));
+
+        // Readme data
+        const readmeMd = `{{README_CONTENT}}`;
+        if (typeof marked !== 'undefined') {
+            document.getElementById('readme-content').innerHTML = marked.parse(readmeMd);
+        } else {
+            document.getElementById('readme-content').innerText = "Le tutoriel ne peut s'afficher car la librairie Markdown n'a pas pu être chargée (vérifiez votre connexion internet).";
+        }
+
+        // Références historiques INSEE et SMIC de base (2010 à 2024)
+        const BASE_REFS = {
+            '2010-01': { month_year: 'Janvier 2010 (Hist.)', ipc: 79.62, smic_net: 1056.24, point_indice: 4.6303, months_diff: 168 },
+            '2011-01': { month_year: 'Janvier 2011 (Hist.)', ipc: 81.04, smic_net: 1072.00, point_indice: 4.6303, months_diff: 156 },
+            '2012-01': { month_year: 'Janvier 2012 (Hist.)', ipc: 82.91, smic_net: 1096.94, point_indice: 4.6303, months_diff: 144 },
+            '2013-01': { month_year: 'Janvier 2013 (Hist.)', ipc: 83.94, smic_net: 1121.71, point_indice: 4.6303, months_diff: 132 },
+            '2014-01': { month_year: 'Janvier 2014 (Hist.)', ipc: 84.50, smic_net: 1128.70, point_indice: 4.6303, months_diff: 120 },
+            '2015-01': { month_year: 'Janvier 2015 (Hist.)', ipc: 84.34, smic_net: 1135.99, point_indice: 4.6303, months_diff: 108 },
+            '2016-01': { month_year: 'Janvier 2016 (Hist.)', ipc: 84.50, smic_net: 1143.72, point_indice: 4.6303, months_diff: 96 },
+            '2017-01': { month_year: 'Janvier 2017 (Hist.)', ipc: 85.63, smic_net: 1153.00, point_indice: 4.68602, months_diff: 84 },
+            '2018-01': { month_year: 'Janvier 2018 (Hist.)', ipc: 86.72, smic_net: 1188.00, point_indice: 4.68602, months_diff: 72 },
+            '2019-01': { month_year: 'Janvier 2019 (Hist.)', ipc: 87.75, smic_net: 1204.00, point_indice: 4.68602, months_diff: 60 },
+            '2020-01': { month_year: 'Janvier 2020 (Hist.)', ipc: 86.75, smic_net: 1219.00, point_indice: 4.68602, months_diff: 48 },
+            '2021-01': { month_year: 'Janvier 2021 (Hist.)', ipc: 87.00, smic_net: 1258.00, point_indice: 4.68602, months_diff: 36 },
+            '2022-01': { month_year: 'Janvier 2022 (Hist.)', ipc: 89.55, smic_net: 1302.64, point_indice: 4.68602, months_diff: 24 },
+            '2023-01': { month_year: 'Janvier 2023 (Hist.)', ipc: 95.03, smic_net: 1353.07, point_indice: 4.85003, months_diff: 12 },
+            '2024-01': { month_year: 'Janvier 2024 (Hist.)', ipc: 97.78, smic_net: 1398.69, point_indice: 4.92278, months_diff: 0 },
+            '2025-01': { month_year: 'Janvier 2025 (Hist.)', ipc: 99.32, smic_net: 1426.30, point_indice: 4.92278, months_diff: -12 },
+            '2026-01': { month_year: 'Janvier 2026 (Hist.)', ipc: 99.57, smic_net: 1426.30, point_indice: 4.92278, months_diff: -24 }
+        };
+
+        function getMonthsDiff(dateStr1, dateStr2) {
+            const d1 = new Date(dateStr1 + "-01");
+            const d2 = new Date(dateStr2 + "-01");
+            return (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+        }
+
+        // Initialiser les bases de référence à partir des données réelles
+        rawData.forEach(d => {
+            if (!BASE_REFS[d.date] && d.ipc && d.ipc > 0) {
+                BASE_REFS[d.date] = {
+                    month_year: d.month_year,
+                    ipc: d.ipc,
+                    smic_net: d.smic_net,
+                    point_indice: d.point_indice,
+                    months_diff: getMonthsDiff(rawData[0].date, d.date)
+                };
+            }
+        });
+
+        let selectedBaseKey = '2020-01';
+        let activeMode = 'index';
+        let chartIndex;
+        let chartValue;
+        let smooth3M = localStorage.getItem('qse_smooth_3m') === 'true';
+        let excludePrimes = false;
+        let excludedMonths = [];
+
+        function initExcludedMonths() {
+            try {
+                const stored = localStorage.getItem('qse_excluded_months');
+                if (stored) {
+                    excludedMonths = JSON.parse(stored);
+                    if (!Array.isArray(excludedMonths)) excludedMonths = [];
+                }
+            } catch (e) {
+                excludedMonths = [];
+            }
+        }
+
+        function saveExcludedMonths() {
+            try {
+                localStorage.setItem('qse_excluded_months', JSON.stringify(excludedMonths));
+            } catch (e) {
+                console.error('Erreur sauvegarde excludedMonths', e);
+            }
+        }
+
+        function isMonthExcluded(dateStr) {
+            return excludedMonths.includes(dateStr);
+        }
+
+        function toggleMonthExclusion(dateStr) {
+            if (isMonthExcluded(dateStr)) {
+                excludedMonths = excludedMonths.filter(d => d !== dateStr);
+            } else {
+                excludedMonths.push(dateStr);
+            }
+            saveExcludedMonths();
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+        }
+
+        function showAllMonths() {
+            excludedMonths = [];
+            saveExcludedMonths();
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+        }
+
+        function hideAnomalousMonths() {
+            const activeData = getActiveData();
+            activeData.forEach(d => {
+                if (d.note_alerte && !excludedMonths.includes(d.date)) {
+                    excludedMonths.push(d.date);
+                }
+            });
+            saveExcludedMonths();
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+        }
+
+        function toggleFilterMonthsDropdown(event) {
+            if (event) event.stopPropagation();
+            const dropdown = document.getElementById('filter-months-dropdown');
+            if (!dropdown) return;
+            const isHidden = dropdown.style.display === 'none' || !dropdown.style.display;
+            if (isHidden) {
+                renderFilterMonthsList();
+                dropdown.style.display = 'flex';
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+
+        function renderFilterMonthsList() {
+            const listEl = document.getElementById('filter-months-list');
+            if (!listEl) return;
+            const activeData = getActiveData();
+            let html = '';
+            activeData.forEach(d => {
+                const isExcluded = isMonthExcluded(d.date);
+                const sal = getSalary(d);
+                const salFormatted = sal > 0 ? sal.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €' : '0 €';
+                const alerteTag = d.note_alerte ? `<span style="font-size:0.7rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:1px 4px; border-radius:3px;">⚠️ ${d.note_alerte.length > 25 ? d.note_alerte.substring(0, 25) + '…' : d.note_alerte}</span>` : '';
+                html += `
+                    <div class="filter-month-item" onclick="toggleMonthExclusion('${d.date}')">
+                        <label onclick="event.preventDefault()">
+                            <input type="checkbox" ${!isExcluded ? 'checked' : ''} onchange="toggleMonthExclusion('${d.date}')">
+                            <span style="font-weight: 500;">${d.month_year}</span>
+                        </label>
+                        <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-secondary);">
+                            ${alerteTag}
+                            <span>${salFormatted}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            listEl.innerHTML = html;
+        }
+
+        function updateExcludedMonthsUI() {
+            const countEl = document.getElementById('masked-months-count');
+            const activeData = getActiveData();
+            const maskedCountInActive = activeData.filter(d => isMonthExcluded(d.date)).length;
+            if (countEl) {
+                countEl.innerText = maskedCountInActive > 0 ? `${maskedCountInActive} masqué${maskedCountInActive > 1 ? 's' : ''}` : '0 masqué';
+            }
+            const btn = document.getElementById('btn-filter-months');
+            if (btn) {
+                btn.classList.toggle('active', maskedCountInActive > 0);
+            }
+            const dropdown = document.getElementById('filter-months-dropdown');
+            if (dropdown && dropdown.style.display !== 'none') {
+                renderFilterMonthsList();
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const dropdown = document.getElementById('filter-months-dropdown');
+            const btn = document.getElementById('btn-filter-months');
+            if (dropdown && dropdown.style.display !== 'none') {
+                if (!dropdown.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                    dropdown.style.display = 'none';
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const dropdown = document.getElementById('filter-months-dropdown');
+                if (dropdown && dropdown.style.display !== 'none') {
+                    dropdown.style.display = 'none';
+                }
+            }
+        });
+
+        const firstIpc = rawData.length > 0 ? rawData[0].ipc : 100.0;
+
+        function populateStartPointDropdown() {
+            const select = document.getElementById('start-point');
+            if (select) select.innerHTML = '';
+            rawData.forEach((d, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = d.month_year;
+                if (select) select.appendChild(opt);
+            });
+        }
+
+        function changeStartPoint() {
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+        }
+
+        function getActiveData() {
+            const startSelect = document.getElementById('start-point');
+            const startIndex = startSelect && startSelect.value ? parseInt(startSelect.value, 10) : 0;
+            return rawData.slice(startIndex);
+        }
+
+        function getBase100Data() {
+            const active = getActiveData();
+            const filtered = active.filter(d => !isMonthExcluded(d.date));
+            return filtered.length > 0 ? filtered[0] : active[0];
+        }
+
+        function getSalary(d) {
+            if (excludePrimes) {
+                return d.net_recurrent || d.net_avant_impot;
+            }
+            return d.net_paye || d.net_avant_impot;
+        }
+
+        function getContractuelNetFiscal(d) {
+            if (!d) return 0;
+            const sftNet = (d.sft || 0) * (1.0 - 0.097 * 0.9825);
+            if (excludePrimes) {
+                let base = d.net_recurrent || d.net_avant_impot || 0;
+                if (CONFIG.EXCLURE_SFT && d.net_recurrent === undefined) {
+                    base -= sftNet;
+                }
+                return base;
+            }
+            let base = d.net_avant_impot || d.net_paye || 0;
+            if (CONFIG.EXCLURE_SFT) {
+                base -= sftNet;
+            }
+            return base;
+        }
+
+        function getTeComparableNet(d) {
+            if (!d) return 0;
+            let teNet = d.simulated_net_te || 0;
+            if (excludePrimes) {
+                const ciaNet = (d.simulated_cia_te || 0) * (CONFIG.TE_TAUX_NET || 0.8144);
+                teNet = Math.max(0, teNet - ciaNet);
+            }
+            return teNet;
+        }
+
+        function toggleSmooth3M() {
+            const checkbox = document.getElementById('smooth-3m');
+            smooth3M = checkbox ? checkbox.checked : !smooth3M;
+            localStorage.setItem('qse_smooth_3m', smooth3M);
+            const label = document.getElementById('smooth-3m-label');
+            if (label) label.classList.toggle('active', smooth3M);
+            renderCharts();
+        }
+
+        function initSmoothUI() {
+            const checkbox = document.getElementById('smooth-3m');
+            if (checkbox) checkbox.checked = smooth3M;
+            const label = document.getElementById('smooth-3m-label');
+            if (label) label.classList.toggle('active', smooth3M);
+        }
+
+        function togglePrimes() {
+            const checkbox = document.getElementById('exclude-primes');
+            excludePrimes = checkbox.checked;
+            const label = document.getElementById('exclude-primes-label');
+            if (label) {
+                label.classList.toggle('active', excludePrimes);
+            }
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+            const sel = document.getElementById('breakdown-month-select');
+            if (sel && sel.value !== '') {
+                updateBreakdown(parseInt(sel.value, 10));
+            }
+        }
+
+        function lookupTEConfig_JS(gradeTarget, inmQSE) {
+            if (!GRILLE_TE_DATA) return null;
+            let target = gradeTarget || 'B1';
+            if (target === 'TE') target = 'B1';
+            const key = `${target}:${inmQSE}`;
+            if (GRILLE_TE_DATA[key]) {
+                return GRILLE_TE_DATA[key];
+            }
+            let bestDiff = 999999;
+            let bestCible = null;
+            const prefix = target + ':';
+            for (const k in GRILLE_TE_DATA) {
+                if (k.startsWith(prefix)) {
+                    const v = GRILLE_TE_DATA[k];
+                    if (v.inm_qse >= inmQSE && (v.inm_qse - inmQSE) < bestDiff) {
+                        bestDiff = v.inm_qse - inmQSE;
+                        bestCible = v;
+                    }
+                }
+            }
+            if (bestCible) return bestCible;
+            if (target !== 'B1') return lookupTEConfig_JS('B1', inmQSE);
+            return null;
+        }
+
+        function calculerCiaAnnuel_JS(mode, poste, perf, custom) {
+            if ((mode || '').toUpperCase() === 'CUSTOM') return custom || 0;
+            const bareme = {
+                'A': [0, 875, 1750, 2000, 2250],
+                'B': [0, 437.5, 875, 1000, 1125],
+                'C': [0, 350, 700, 850, 1000],
+                'D': [0, 100, 200, 250, 300]
+            };
+            const p = (poste || 'D').toUpperCase();
+            if (bareme[p] && perf >= 1 && perf <= 5) {
+                return bareme[p][perf - 1];
+            }
+            return custom || 0;
+        }
+
+        function calculerNetTE_JS(tib, primes, sft, nbi, customRates) {
+            const rates = customRates || {
+                abattement: 0.9825,
+                csgD: 0.0680,
+                csgND: 0.0240,
+                crds: 0.0050,
+                pensionCivile: 0.1110,
+                rafp: 0.0500
+            };
+            const brutGlobal = tib + primes + sft + nbi;
+            const assietteCSG = brutGlobal * rates.abattement;
+            const assiettePension = tib + nbi;
+            const plafondRAFP = tib * 0.20;
+            const assietteRAFP = Math.min(primes, plafondRAFP);
+
+            const csgD = assietteCSG * rates.csgD;
+            const csgND = assietteCSG * rates.csgND;
+            const crds = assietteCSG * rates.crds;
+            const pensionCivile = assiettePension * rates.pensionCivile;
+            const rafp = assietteRAFP * rates.rafp;
+
+            const totalRetenues = csgD + csgND + crds + pensionCivile + rafp;
+            return {
+                brutGlobal: brutGlobal,
+                totalRetenues: totalRetenues,
+                netAPayer: brutGlobal - totalRetenues
+            };
+        }
+
+        function calculerNetQSE_JS(tib, primes, sft, customRates) {
+            const rates = customRates || {
+                pmss: 4005.00,
+                abattement: 0.9825,
+                csgD: 0.0680,
+                csgND: 0.0240,
+                crds: 0.0050,
+                urssafPlaf: 0.0690,
+                urssafDeplaf: 0.0040,
+                ircantecA: 0.0284,
+                ircantecB: 0.0706
+            };
+            const brutHorsSft = tib + primes;
+            const brutGlobal = brutHorsSft + sft;
+            const assietteCSG = brutGlobal * rates.abattement;
+            const partPlafonnee = Math.min(brutHorsSft, rates.pmss);
+            const partTrancheB = Math.max(0, brutHorsSft - rates.pmss);
+
+            const csgD = assietteCSG * rates.csgD;
+            const csgND = assietteCSG * rates.csgND;
+            const crds = assietteCSG * rates.crds;
+            const urssafPlaf = partPlafonnee * rates.urssafPlaf;
+            const urssafDeplaf = brutHorsSft * rates.urssafDeplaf;
+            const ircantecA = partPlafonnee * rates.ircantecA;
+            const ircantecB = partTrancheB * rates.ircantecB;
+
+            const totalRetenues = csgD + csgND + crds + urssafPlaf + urssafDeplaf + ircantecA + ircantecB;
+            return {
+                brutGlobal: brutGlobal,
+                totalRetenues: totalRetenues,
+                netAPayer: brutGlobal - totalRetenues
+            };
+        }
+
+        function recalculateAll_JS() {
+            if (!originalRawData || originalRawData.length === 0) return;
+
+            const etab = document.getElementById('cfg-reforme-etab')?.value || CONFIG.ETABLISSEMENT || 'OFB';
+            const cat = document.getElementById('cfg-reforme-cat')?.value || CONFIG.CATEGORIE_QSE || 'B1';
+            const risque = document.getElementById('cfg-reforme-risque')?.checked ?? !!CONFIG.REFORME_PRIME_RISQUE;
+            const mod = parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0;
+
+            const grade = document.getElementById('cfg-te-grade')?.value || CONFIG.TE_GRADE_CIBLE || 'B1';
+            const groupe = parseInt(document.getElementById('cfg-te-groupe')?.value) || CONFIG.TE_GROUPE_CIBLE || 3;
+            const complement = document.getElementById('cfg-te-complement')?.value || CONFIG.TE_COMPLEMENT || 'NONE';
+            const ciaMode = document.getElementById('cfg-te-cia-mode')?.value || CONFIG.TE_CIA_MODE || 'BAREME';
+            const ciaPoste = document.getElementById('cfg-te-cia-poste')?.value || CONFIG.TE_CIA_NIVEAU_POSTE || 'D';
+            const ciaPerf = parseInt(document.getElementById('cfg-te-cia-perf')?.value) || CONFIG.TE_CIA_NIVEAU_PERF || 3;
+            const ciaCustom = parseFloat(document.getElementById('cfg-te-cia-custom')?.value) || CONFIG.TE_CIA_ANNUEL || 200;
+
+            const simIndiceVal = parseFloat(document.getElementById('sim-indice')?.value);
+            const simSftVal = parseFloat(document.getElementById('sim-sft')?.value);
+            const simIsrVal = parseFloat(document.getElementById('sim-isr')?.value);
+            const simTauxVal = parseFloat(document.getElementById('sim-taux')?.value);
+            const simScope = document.getElementById('sim-scope')?.value || 'last';
+
+            const advPointIndice = parseFloat(document.getElementById('adv-point-indice')?.value) || null;
+            const advPmss = parseFloat(document.getElementById('adv-pmss')?.value) || 4005.00;
+
+            const ciaAnnuel = calculerCiaAnnuel_JS(ciaMode, ciaPoste, ciaPerf, ciaCustom);
+            const ciaMensuel = ciaAnnuel / 12.0;
+
+            for (let i = 0; i < originalRawData.length; i++) {
+                rawData[i] = Object.assign({}, originalRawData[i]);
+            }
+
+            for (let i = 0; i < rawData.length; i++) {
+                const d = rawData[i];
+                const ptIndice = advPointIndice || d.point_indice || 4.92278;
+                if (d.traitement_brut > 0 && ptIndice > 0) {
+                    const inmQSE = Math.round(d.traitement_brut / ptIndice);
+                    const cible = lookupTEConfig_JS(grade, inmQSE);
+                    let tibTE = 0;
+                    let baseIfseTE = 1122.96;
+                    let complTE = 0;
+                    if (cible) {
+                        tibTE = (cible.inm_te || inmQSE) * ptIndice;
+                        if (groupe === 1) baseIfseTE = cible.ifse_g1;
+                        else if (groupe === 2) baseIfseTE = cible.ifse_g2;
+                        else baseIfseTE = cible.ifse_g3;
+
+                        const cUpper = complement.toUpperCase();
+                        if (cUpper === 'IDF') complTE = cible.compl_idf;
+                        else if (cUpper === 'BMI') complTE = cible.compl_bmi;
+                    } else {
+                        tibTE = d.traitement_brut;
+                    }
+                    const primesTE = baseIfseTE + complTE + ciaMensuel;
+                    const sftTE = CONFIG.EXCLURE_SFT ? 0 : (d.sft || 0);
+                    const resTE = calculerNetTE_JS(tibTE, primesTE, sftTE, 0);
+
+                    d.simulated_net_te = Math.round(resTE.netAPayer * 100) / 100;
+                    d.simulated_brut_base_te = Math.round(tibTE * 100) / 100;
+                    d.simulated_indemnitaire_te = Math.round(primesTE * 100) / 100;
+                    d.simulated_ifse_te = Math.round(baseIfseTE * 100) / 100;
+                    d.simulated_compl_te = Math.round(complTE * 100) / 100;
+                    d.simulated_cia_te = Math.round(ciaMensuel * 100) / 100;
+                }
+            }
+
+            const hasOverrides = !isNaN(simIndiceVal) || !isNaN(simSftVal) || !isNaN(simIsrVal) || !isNaN(simTauxVal) || advPointIndice !== null;
+            if (hasOverrides) {
+                const targetIndices = simScope === 'all'
+                    ? rawData.map((_, idx) => idx)
+                    : [rawData.length - 1];
+
+                targetIndices.forEach(idx => {
+                    const d = rawData[idx];
+                    const ptIndice = advPointIndice || d.point_indice || 4.92278;
+                    const oldNetPaye = d.net_paye;
+                    const oldSftNet = CONFIG.EXCLURE_SFT ? (d.sft || 0) * (1.0 - 0.097 * 0.9825) : 0;
+                    const oldTIB = d.traitement_brut;
+                    const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0);
+                    const oldSFT = d.sft || 0;
+
+                    if (!isNaN(simIndiceVal) && simIndiceVal > 0) {
+                        d.traitement_brut = simIndiceVal * ptIndice;
+                    } else if (advPointIndice !== null && d.point_indice > 0) {
+                        const inm = Math.round(d.traitement_brut / d.point_indice);
+                        d.traitement_brut = inm * advPointIndice;
+                    }
+                    if (!isNaN(simSftVal)) d.sft = simSftVal;
+                    if (!isNaN(simIsrVal)) d.isr_fixe = simIsrVal;
+
+                    const newTotalPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0);
+                    d.brut_total = Math.round((d.traitement_brut + d.sft + newTotalPrimes) * 100) / 100;
+
+                    const oldResQSE = calculerNetQSE_JS(oldTIB, oldPrimes, oldSFT, { pmss: advPmss, abattement: 0.9825, csgD: 0.068, csgND: 0.024, crds: 0.005, urssafPlaf: 0.069, urssafDeplaf: 0.004, ircantecA: 0.0284, ircantecB: 0.0706 });
+                    const newResQSE = calculerNetQSE_JS(d.traitement_brut, newTotalPrimes, d.sft, { pmss: advPmss, abattement: 0.9825, csgD: 0.068, csgND: 0.024, crds: 0.005, urssafPlaf: 0.069, urssafDeplaf: 0.004, ircantecA: 0.0284, ircantecB: 0.0706 });
+                    const deltaNet = newResQSE.netAPayer - oldResQSE.netAPayer;
+
+                    const oldNetAvant = (d.net_avant_impot && d.net_avant_impot > 0) ? d.net_avant_impot : (d.net_paye || 0);
+                    d.net_avant_impot = oldNetAvant + deltaNet;
+                    d.net_social = ((d.net_social && d.net_social > 0) ? d.net_social : oldNetAvant) + deltaNet;
+                    d.simulated_net_qse = Math.round(newResQSE.netAPayer * 100) / 100;
+
+                    if (!isNaN(simTauxVal)) {
+                        d.impot_source = d.net_avant_impot * (simTauxVal / 100.0);
+                    } else if (oldNetAvant > 0) {
+                        const rate = (d.impot_source || 0) / oldNetAvant;
+                        d.impot_source = d.net_avant_impot * rate;
+                    }
+
+                    d.net_paye = Math.round((d.net_avant_impot - (d.impot_source || 0)) * 100) / 100;
+                    const newSftNet = CONFIG.EXCLURE_SFT ? (d.sft || 0) * (1.0 - 0.097 * 0.9825) : 0;
+                    d.net_recurrent = Math.round(((d.net_recurrent || d.net_paye) + (d.net_paye - oldNetPaye) - (newSftNet - oldSftNet)) * 100) / 100;
+
+                    const inmSim = Math.round(d.traitement_brut / ptIndice);
+                    const cibleSim = lookupTEConfig_JS(grade, inmSim);
+                    let tibSimTE = cibleSim ? (cibleSim.inm_te || inmSim) * ptIndice : d.traitement_brut;
+                    let baseIfseSim = 1122.96;
+                    let complSim = 0;
+                    if (cibleSim) {
+                        if (groupe === 1) baseIfseSim = cibleSim.ifse_g1;
+                        else if (groupe === 2) baseIfseSim = cibleSim.ifse_g2;
+                        else baseIfseSim = cibleSim.ifse_g3;
+                        if (complement.toUpperCase() === 'IDF') complSim = cibleSim.compl_idf;
+                        else if (complement.toUpperCase() === 'BMI') complSim = cibleSim.compl_bmi;
+                    }
+                    const primesSimTE = baseIfseSim + complSim + ciaMensuel;
+                    const sftSimTE = CONFIG.EXCLURE_SFT ? 0 : d.sft;
+                    const resSimTE = calculerNetTE_JS(tibSimTE, primesSimTE, sftSimTE, 0);
+                    d.simulated_net_te = Math.round(resSimTE.netAPayer * 100) / 100;
+                    d.simulated_brut_base_te = Math.round(tibSimTE * 100) / 100;
+                    d.simulated_indemnitaire_te = Math.round(primesSimTE * 100) / 100;
+                    d.simulated_ifse_te = Math.round(baseIfseSim * 100) / 100;
+                    d.simulated_compl_te = Math.round(complSim * 100) / 100;
+                    d.simulated_cia_te = Math.round(ciaMensuel * 100) / 100;
+
+                    d.note_correction = "Valeurs simulées (Paramétrage live).";
+                });
+            }
+
+            CONFIG.ETABLISSEMENT = etab;
+            CONFIG.CATEGORIE_QSE = cat;
+            CONFIG.REFORME_PRIME_RISQUE = risque;
+            CONFIG.REFORME_MODULATION = mod;
+            CONFIG.TE_GRADE_CIBLE = grade;
+            CONFIG.TE_GROUPE_CIBLE = groupe;
+            CONFIG.TE_COMPLEMENT = complement;
+            CONFIG.TE_CIA_MODE = ciaMode;
+            CONFIG.TE_CIA_NIVEAU_POSTE = ciaPoste;
+            CONFIG.TE_CIA_NIVEAU_PERF = ciaPerf;
+            CONFIG.TE_CIA_ANNUEL = ciaCustom;
+
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+            const sel = document.getElementById('breakdown-month-select');
+            if (sel && sel.value !== '') {
+                updateBreakdown(parseInt(sel.value, 10));
+            }
+            updateReformePreviewUI();
+            updateMultiYearComparison();
+        }
+
+        function updateMultiYearComparison() {
+            const container = document.getElementById('multiyear-comparison-container');
+            if (!container) return;
+            const activeData = getActiveData();
+            if (activeData.length === 0) return;
+            const last = activeData[activeData.length - 1];
+
+            const qseFiscalMensuel = getContractuelNetFiscal(last);
+            const qseBrutMensuel = last.brut_total || (last.traitement_brut + (last.sft || 0) + (last.primes || 0));
+
+            const bareme = REFORME_BAREMES[CONFIG.CATEGORIE_QSE] || REFORME_BAREMES["B1"];
+            const socleBrut = (CONFIG.ETABLISSEMENT === "PNX_CONSERVATOIRE" || CONFIG.ETABLISSEMENT === "PNX") ? bareme.socle_pnx : bareme.socle_ofb;
+            const varBrut = bareme.var;
+            const risqueBrut = CONFIG.REFORME_PRIME_RISQUE ? bareme.risque : 0;
+            const modBrut = CONFIG.REFORME_MODULATION || 0;
+            const hausseBruteAnnuelle = socleBrut + varBrut + risqueBrut + modBrut;
+            const hausseBruteMensuelle = hausseBruteAnnuelle / 12;
+
+            const sftVal = CONFIG.EXCLURE_SFT ? 0 : (last.sft || 0);
+            const primesActuelles = (last.primes || 0) + (last.isr_fixe || 0) + (last.isr_resultats || 0);
+            const netAvantReforme = calculerNetQSE_JS(last.traitement_brut, primesActuelles, sftVal).netAPayer;
+            const netApresReforme = calculerNetQSE_JS(last.traitement_brut, primesActuelles + hausseBruteMensuelle, sftVal).netAPayer;
+            const gainNetMensuelReforme = netApresReforme - netAvantReforme;
+            const reformeNetFiscalMensuel = qseFiscalMensuel + gainNetMensuelReforme;
+
+            const teNetMensuel = getTeComparableNet(last);
+            const teBrutMensuel = (last.simulated_brut_base_te || 0) + (last.simulated_indemnitaire_te || 0) + sftVal;
+
+            let html = `
+            <div style="overflow-x: auto;">
+                <table class="multiyear-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.5rem;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 8px;">Scénario</th>
+                            <th style="padding: 8px;">Brut mensuel</th>
+                            <th style="padding: 8px;">Net fiscal mensuel</th>
+                            <th style="padding: 8px;">Cumul net 1 an</th>
+                            <th style="padding: 8px;">Cumul net 3 ans</th>
+                            <th style="padding: 8px;">Cumul net 5 ans</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 8px; font-weight: 600; color: #3b82f6;">🔵 Situation QSE (Actuelle / Simulée)</td>
+                            <td style="padding: 8px;">${qseBrutMensuel.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px; font-weight: 600;">${qseFiscalMensuel.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px;">${(qseFiscalMensuel * 12).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px;">${(qseFiscalMensuel * 36).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px;">${(qseFiscalMensuel * 60).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid var(--border-color); background: rgba(16, 185, 129, 0.05);">
+                            <td style="padding: 8px; font-weight: 600; color: #10b981;">🟢 Réforme Quasi-Statut (2027)</td>
+                            <td style="padding: 8px;">${(qseBrutMensuel + hausseBruteMensuelle).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:#10b981;">(+${hausseBruteMensuelle.toFixed(0)}€)</small></td>
+                            <td style="padding: 8px; font-weight: 600; color: #10b981;">${reformeNetFiscalMensuel.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small>(+${gainNetMensuelReforme.toFixed(0)}€)</small></td>
+                            <td style="padding: 8px;">${(reformeNetFiscalMensuel * 12).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:#10b981;">(+${(gainNetMensuelReforme * 12).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                            <td style="padding: 8px;">${(reformeNetFiscalMensuel * 36).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:#10b981;">(+${(gainNetMensuelReforme * 36).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                            <td style="padding: 8px;">${(reformeNetFiscalMensuel * 60).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:#10b981;">(+${(gainNetMensuelReforme * 60).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid var(--border-color); background: rgba(236, 72, 153, 0.05);">
+                            <td style="padding: 8px; font-weight: 600; color: #ec4899;">🌸 Bascule Titulaire TE (${CONFIG.TE_GRADE_CIBLE})</td>
+                            <td style="padding: 8px;">${teBrutMensuel.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px; font-weight: 600; color: #ec4899;">${teNetMensuel.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</td>
+                            <td style="padding: 8px;">${(teNetMensuel * 12).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:${teNetMensuel >= qseFiscalMensuel ? '#10b981' : '#f43f5e'};">(${teNetMensuel >= qseFiscalMensuel ? '+' : ''}${((teNetMensuel - qseFiscalMensuel) * 12).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                            <td style="padding: 8px;">${(teNetMensuel * 36).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:${teNetMensuel >= qseFiscalMensuel ? '#10b981' : '#f43f5e'};">(${teNetMensuel >= qseFiscalMensuel ? '+' : ''}${((teNetMensuel - qseFiscalMensuel) * 36).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                            <td style="padding: 8px;">${(teNetMensuel * 60).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € <small style="color:${teNetMensuel >= qseFiscalMensuel ? '#10b981' : '#f43f5e'};">(${teNetMensuel >= qseFiscalMensuel ? '+' : ''}${((teNetMensuel - qseFiscalMensuel) * 60).toLocaleString('fr-FR', { maximumFractionDigits: 0 })}€)</small></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        function updateMetrics() {
+            const ref = BASE_REFS[selectedBaseKey] || BASE_REFS['2020-01'];
+            const baseIpc = ref.ipc;
+            const activeData = getActiveData();
+            if (activeData.length === 0) return;
+
+            const filteredData = activeData.filter(d => !isMonthExcluded(d.date));
+            const metricsData = filteredData.length > 0 ? filteredData : activeData;
+
+            // 1. Évolution Salaire Net (fenêtre adaptative sans chevauchement)
+            const periodForAvg = Math.max(1, Math.min(12, Math.floor(metricsData.length / 2)));
+            const last12NetAvg = metricsData.slice(-periodForAvg).reduce((acc, curr) => acc + getSalary(curr), 0) / periodForAvg;
+            const first12NetAvg = metricsData.slice(0, periodForAvg).reduce((acc, curr) => acc + getSalary(curr), 0) / periodForAvg;
+            const salaryEvo = first12NetAvg > 0 ? ((last12NetAvg - first12NetAvg) / first12NetAvg) * 100 : 0;
+            
+            const evoEl = document.getElementById('val-salary-evo');
+            evoEl.innerText = (salaryEvo >= 0 ? '+' : '') + salaryEvo.toFixed(1) + '%';
+            evoEl.className = 'metric-value ' + (salaryEvo >= 0 ? 'up' : 'down');
+            document.getElementById('val-salary-start').innerText = metricsData[0].month_year;
+
+            const lissageLabel = periodForAvg === 1 ? 'Point à point' : `Lissé sur ${periodForAvg} mois`;
+            const salarySubtext = document.querySelector('.metric-card.salary .metric-subtext');
+            if (salarySubtext) {
+                salarySubtext.innerHTML = `${lissageLabel} | Depuis <span id="val-salary-start">${metricsData[0].month_year}</span>`;
+            }
+
+            // 2. Inflation Cumulée (IPC) : calculée sur la période active et rappel historique
+            const activeDataWithIpc = activeData.filter(d => d.ipc && d.ipc > 0);
+            const lastIpcItem = activeDataWithIpc.length > 0 ? activeDataWithIpc[activeDataWithIpc.length - 1] : null;
+            const lastIpc = lastIpcItem ? lastIpcItem.ipc : baseIpc;
+            const totalIpcEvo = ((lastIpc - baseIpc) / baseIpc) * 100;
+            
+            // 3. Pouvoir d'Achat Réel (sur la période active)
+            const periodForIpcAvg = Math.min(periodForAvg, activeDataWithIpc.length);
+            const lastIpcSlice = activeDataWithIpc.slice(-periodForIpcAvg);
+            const firstIpcSlice = activeDataWithIpc.slice(0, periodForIpcAvg);
+            const last12IpcAvg = lastIpcSlice.length > 0 ? lastIpcSlice.reduce((acc, curr) => acc + curr.ipc, 0) / lastIpcSlice.length : baseIpc;
+            const first12IpcAvg = firstIpcSlice.length > 0 ? firstIpcSlice.reduce((acc, curr) => acc + curr.ipc, 0) / firstIpcSlice.length : baseIpc;
+
+            const salaryGrowthFactor = first12NetAvg > 0 ? (last12NetAvg / first12NetAvg) : 1;
+            const ipcGrowthFactor = first12IpcAvg > 0 ? (last12IpcAvg / first12IpcAvg) : 1;
+            const activeIpcEvo = (ipcGrowthFactor - 1) * 100;
+            const powerEvo = ((salaryGrowthFactor / ipcGrowthFactor) - 1) * 100;
+
+            const ipcEvoEl = document.getElementById('val-ipc-evo');
+            ipcEvoEl.innerText = (activeIpcEvo >= 0 ? '+' : '') + activeIpcEvo.toFixed(1) + '%';
+            const ipcSubtext = document.querySelector('.metric-card.ipc .metric-subtext');
+            if (ipcSubtext) {
+                ipcSubtext.innerHTML = `${lissageLabel} | Depuis <span>${metricsData[0].month_year}</span>` +
+                    '<div style="font-size:0.75rem; color:var(--text-secondary); opacity:0.85; margin-top:3px;">Réf. ' + ref.month_year + ' : <b>' + (totalIpcEvo >= 0 ? '+' : '') + totalIpcEvo.toFixed(1) + '%</b></div>';
+            }
+
+            const powerEvoEl = document.getElementById('val-power-evo');
+            powerEvoEl.innerText = (powerEvo >= 0 ? '+' : '') + powerEvo.toFixed(1) + '%';
+            powerEvoEl.className = 'metric-value ' + (powerEvo >= 0 ? 'up' : 'down');
+
+            // 4. Moyenne Mensuelle et Médiane
+            const totalSalary = metricsData.reduce((acc, curr) => acc + getSalary(curr), 0);
+            const avgSalary = totalSalary / metricsData.length;
+
+            const baseSalaries = metricsData.map(d => getSalary(d));
+            baseSalaries.sort((a, b) => a - b);
+            let medianSalary = 0;
+            if (baseSalaries.length > 0) {
+                if (baseSalaries.length % 2 === 0) {
+                    medianSalary = (baseSalaries[baseSalaries.length / 2 - 1] + baseSalaries[baseSalaries.length / 2]) / 2;
+                } else {
+                    medianSalary = baseSalaries[Math.floor(baseSalaries.length / 2)];
+                }
+            }
+
+            const avgStr = avgSalary.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €';
+            const medStr = medianSalary.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €';
+            const avgEl = document.getElementById('val-avg-only');
+            const medEl = document.getElementById('val-med-only');
+            if (avgEl && medEl) {
+                avgEl.innerText = avgStr;
+                medEl.innerText = medStr;
+            } else {
+                const legacyAvgEl = document.getElementById('val-avg-salary');
+                if (legacyAvgEl) legacyAvgEl.innerText = `${avgStr} / ${medStr}`;
+            }
+
+            // 5. Surplus / Manque à Gagner Cumulé sur la période active
+            let totalLoss = 0;
+            let totalRefLoss = 0;
+            const isRefAfterStart = selectedBaseKey > activeData[0].date;
+            const startSalary = first12NetAvg;
+            const startIpc = first12IpcAvg;
+            activeData.forEach(d => {
+                if (d.ipc && d.ipc > 0 && startIpc > 0) {
+                    const theoreticalAdjusted = startSalary * (d.ipc / startIpc);
+                    totalLoss += (getSalary(d) - theoreticalAdjusted);
+                    if (!isRefAfterStart && baseIpc > 0) {
+                        const theoreticalAdjustedRef = startSalary * (d.ipc / baseIpc);
+                        totalRefLoss += (getSalary(d) - theoreticalAdjustedRef);
+                    }
+                }
+            });
+            const lossEl = document.getElementById('val-loss-cumulated');
+            const cardLoss = document.getElementById('card-loss');
+            const labelLoss = document.getElementById('label-loss');
+            const subtextLoss = document.getElementById('subtext-loss');
+
+            lossEl.innerText = (totalLoss >= 0 ? '+' : '') + totalLoss.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+            const baseLossText = totalLoss >= 0 ? "Gain cumulé par rapport à l'inflation" : "Perte cumulée par rapport à l'inflation";
+            if (totalLoss >= 0) {
+                lossEl.className = 'metric-value up';
+                labelLoss.innerText = "Surplus de Pouvoir d'Achat";
+                cardLoss.className = 'metric-card power';
+            } else {
+                lossEl.className = 'metric-value down';
+                labelLoss.innerText = "Manque à Gagner";
+                cardLoss.className = 'metric-card loss';
+            }
+
+            if (subtextLoss) {
+                const refLossDisplay = isRefAfterStart
+                    ? 'non applicable'
+                    : (totalRefLoss >= 0 ? '+' : '') + totalRefLoss.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+                subtextLoss.innerHTML = `${baseLossText}<div style="font-size:0.75rem; color:var(--text-secondary); opacity:0.85; margin-top:3px;">Réf. ${ref.month_year} : <b>${refLossDisplay}</b></div>`;
+            }
+
+
+
+            // 7. Écart de Statut (vs TE)
+            const lastData = activeData[activeData.length - 1];
+            const teNetLast = getTeComparableNet(lastData);
+            const lastMonthSalaryFiscal = getContractuelNetFiscal(lastData);
+            const lastMonthNetGap = lastMonthSalaryFiscal - teNetLast;
+
+            let totalTeGap = 0;
+            activeData.forEach(d => {
+                const teNet = getTeComparableNet(d);
+                if (teNet > 0) {
+                    totalTeGap += (getContractuelNetFiscal(d) - teNet);
+                }
+            });
+
+            document.getElementById('val-te-gap').innerText = totalTeGap.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+            document.getElementById('val-te-gap-mensuel').innerText = lastMonthNetGap.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+
+            // 8. Projection Réforme
+            const currentSalaryFiscal = getContractuelNetFiscal(lastData);
+            const currentTib = lastData.traitement_brut || 0;
+            const currentPrimes = (lastData.primes || 0) + (lastData.isr_fixe || 0) + (lastData.isr_resultats || 0);
+            const sftVal = CONFIG.EXCLURE_SFT ? 0 : (lastData.sft || 0);
+            
+            // Calcul des composantes de revalorisation annuelle
+            const bareme = REFORME_BAREMES[CONFIG.CATEGORIE_QSE] || REFORME_BAREMES["B1"];
+            const socleBrutAnnuel = (CONFIG.ETABLISSEMENT === "PNX_CONSERVATOIRE" || CONFIG.ETABLISSEMENT === "PNX" || CONFIG.ETABLISSEMENT === "CONSERVATOIRE") ? bareme.socle_pnx : bareme.socle_ofb;
+            const varBrutAnnuel = bareme.var;
+            const risqueBrutAnnuel = CONFIG.REFORME_PRIME_RISQUE ? bareme.risque : 0;
+            const modBrutAnnuel = CONFIG.REFORME_MODULATION || 0;
+            const hausseBruteAnnuelleTotale = socleBrutAnnuel + varBrutAnnuel + risqueBrutAnnuel + modBrutAnnuel;
+
+            const hausseBruteMensuelle = hausseBruteAnnuelleTotale / 12;
+            const netAvantReforme = calculerNetQSE_JS(currentTib, currentPrimes, sftVal).netAPayer;
+            const netApresReforme = calculerNetQSE_JS(currentTib, currentPrimes + hausseBruteMensuelle, sftVal).netAPayer;
+            const netGainMensuel = netApresReforme - netAvantReforme;
+            const reformeNetMensuel = currentSalaryFiscal + netGainMensuel;
+            const reformeGapMensuel = reformeNetMensuel - teNetLast;
+
+            const valReformeNetEl = document.getElementById('val-reforme-net');
+            const valReformeGapEl = document.getElementById('val-reforme-gap');
+            const cardReforme = document.getElementById('card-reforme-qse');
+
+            valReformeNetEl.innerText = reformeNetMensuel.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+            valReformeGapEl.innerText = reformeGapMensuel.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+            valReformeGapEl.style.color = reformeGapMensuel >= 0 ? '#10b981' : '#f43f5e';
+
+            // Tooltip détaillé avec décomposition complète
+            if (cardReforme) {
+                const etabLabel = (CONFIG.ETABLISSEMENT === "PNX_CONSERVATOIRE" || CONFIG.ETABLISSEMENT === "PNX") ? "PNx / EPMP / Conservatoire" : "OFB";
+                cardReforme.title = `Simulation Réforme QSE (${CONFIG.CATEGORIE_QSE} - ${etabLabel}) :\n` +
+                    `• Revalorisation Socle Fixe : +${socleBrutAnnuel.toLocaleString('fr-FR')} €/an (+${(socleBrutAnnuel/12).toFixed(1)} €/m brut)\n` +
+                    `• Part Résultat (Variable) : +${varBrutAnnuel.toLocaleString('fr-FR')} €/an (+${(varBrutAnnuel/12).toFixed(1)} €/m brut)\n` +
+                    (risqueBrutAnnuel > 0 ? `• Prime de Risque Police : +${risqueBrutAnnuel.toLocaleString('fr-FR')} €/an (+${(risqueBrutAnnuel/12).toFixed(1)} €/m brut)\n` : '') +
+                    (modBrutAnnuel > 0 ? `• Modulation Sujétion : +${modBrutAnnuel.toLocaleString('fr-FR')} €/an (+${(modBrutAnnuel/12).toFixed(1)} €/m brut)\n` : '') +
+                    `----------------------------------------\n` +
+                    `Gain Annuel Brut Total : +${hausseBruteAnnuelleTotale.toLocaleString('fr-FR')} €/an (+${(hausseBruteMensuelle).toFixed(1)} €/m brut)\n` +
+                    `Gain Net Estimé : +${netGainMensuel.toFixed(2)} €/mois net fiscal`;
+            }
+        }
+
+        // Populate Data Table Dynamically
+        function updateTable() {
+            const tableBody = document.getElementById('data-table-body');
+            tableBody.innerHTML = '';
+
+            const ref = BASE_REFS[selectedBaseKey];
+            const baseIpc = ref.ipc;
+            const activeData = getActiveData();
+            const baseRefData = getBase100Data();
+            const baseSalary = getSalary(baseRefData);
+
+            activeData.forEach(d => {
+                const tr = document.createElement('tr');
+                const isExcluded = isMonthExcluded(d.date);
+                if (isExcluded) {
+                    tr.classList.add('row-masked');
+                }
+
+                // Calcul de l'indice pouvoir d'achat dynamique
+                const normSal = baseSalary > 0 ? (getSalary(d) / baseSalary) * 100 : 0;
+                const normIpc = (d.ipc && d.ipc > 0 && baseIpc > 0) ? (d.ipc / baseIpc) * 100 : null;
+                const pwrRaw = (normIpc && normIpc > 0) ? (normSal / normIpc) * 100 : NaN;
+                const pwrIndex = (isFinite(pwrRaw) && !isNaN(pwrRaw)) ? pwrRaw : null;
+
+                const teDetailsTitle = `Détail TE: TIB ${d.simulated_brut_base_te || 0} € | IFSE Socle: ${d.simulated_ifse_te || 0} € | Complément: ${d.simulated_compl_te || 0} € | CIA: ${d.simulated_cia_te || 0} €`;
+                const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${d.note_alerte}</span>` : '';
+                const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${d.note_correction}</span>` : '';
+                const maskedBadge = isExcluded ? `<span style="font-size:0.72rem; color:var(--text-secondary); background:rgba(156,163,175,0.2); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:6px;" title="Ce mois est masqué des graphiques et des indicateurs clés">🚫 Masqué</span>` : '';
+
+                tr.innerHTML = `
+                <td class="bold">${d.month_year} ${maskedBadge}</td>
+                <td>${d.traitement_brut > 0 ? d.traitement_brut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
+                <td>${d.net_social ? d.net_social.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
+                <td>${d.impot_source > 0 ? d.impot_source.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
+                <td class="bold">${getSalary(d).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}${corrBadge}</td>
+                <td>${d.simulated_brut_base_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>
+                <td title="${teDetailsTitle}">${d.simulated_indemnitaire_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} <span style="font-size:0.75rem; color:var(--text-secondary); cursor:help;">ℹ️</span>${alerteBadge}</td>
+                <td>${d.smic_net.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>
+                <td>${(d.ipc && d.ipc > 0) ? d.ipc.toFixed(2) : '—'}</td>
+                <td class="${pwrIndex !== null ? (pwrIndex >= 100 ? 'up' : 'down') : ''} bold">${pwrIndex !== null ? pwrIndex.toFixed(1) : '—'}</td>
+                <td style="text-align: center; white-space: nowrap;">
+                    <button type="button" onclick="toggleMonthExclusion('${d.date}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-right: 4px;" title="${isExcluded ? 'Réinclure dans les graphiques et indicateurs' : 'Masquer des graphiques et indicateurs'}">${isExcluded ? '🚫' : '👁️'}</button>
+                    <button type="button" onclick="openCorrectionModal('${d.date}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;" title="Ajuster les montants ou annoter ce bulletin">✏️</button>
+                </td>
+            `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function populateBaseDropdown() {
+            const select = document.getElementById('inflation-base');
+            if (!select) return;
+            select.innerHTML = '';
+            const HIST_KEYS = [
+                '2010-01', '2011-01', '2012-01', '2013-01', '2014-01',
+                '2015-01', '2016-01', '2017-01', '2018-01', '2019-01',
+                '2020-01', '2021-01', '2022-01', '2023-01', '2024-01',
+                '2025-01', '2026-01'
+            ];
+            HIST_KEYS.forEach(key => {
+                if (!BASE_REFS[key]) return;
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.innerText = BASE_REFS[key].month_year;
+                if (key === selectedBaseKey) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function changeInflationBase(key) {
+            selectedBaseKey = key;
+            updateExcludedMonthsUI();
+            updateMetrics();
+            updateTable();
+            renderCharts();
+        }
+
+        let breakdownChart;
+        let breakdownTeChart;
+
+        function createBreakdownChart(ctxId, labels, data, colors) {
+            const { textColor, doughnutBorder } = getChartColors();
+            return new Chart(document.getElementById(ctxId).getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: doughnutBorder,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: textColor,
+                                boxWidth: 10,
+                                font: { family: 'Outfit', size: 9 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const val = context.raw;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = ((val / total) * 100).toFixed(1);
+                                    return ` ${context.label}: ${val.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBreakdown(idx) {
+            const d = rawData[idx];
+
+            // 1. Contractuel Data
+            const tb = d.traitement_brut;
+            const isrFixe = d.isr_fixe || 0;
+
+            let sft = 0;
+            if (!CONFIG.EXCLURE_SFT || !excludePrimes) {
+                sft = d.sft || 0;
+            }
+
+            let variable = 0;
+            if (excludePrimes) {
+                variable = Math.max(0, (d.primes || 0) - (d.primes_ponctuelles || 0));
+            } else {
+                variable = (d.primes || 0) + (d.isr_resultats || 0);
+            }
+            const totalBrut = tb + isrFixe + sft + variable;
+            const displayNet = getSalary(d);
+
+            const contractuelDataRaw = [
+                parseFloat(tb.toFixed(2)),
+                parseFloat(isrFixe.toFixed(2)),
+                parseFloat(sft.toFixed(2)),
+                parseFloat(variable.toFixed(2))
+            ];
+
+            const contractuelLabelsRaw = ['Indiciaire Base', 'ISR Part Fixe', 'SFT (Famille)', 'Primes / Résultats'];
+            const contractuelColorsRaw = ['#3b82f6', '#10b981', '#a855f7', '#f59e0b'];
+
+            const contractuelData = [];
+            const contractuelLabels = [];
+            const contractuelColors = [];
+
+            for (let i = 0; i < contractuelDataRaw.length; i++) {
+                if (contractuelDataRaw[i] > 0) {
+                    contractuelData.push(contractuelDataRaw[i]);
+                    contractuelLabels.push(contractuelLabelsRaw[i]);
+                    contractuelColors.push(contractuelColorsRaw[i]);
+                }
+            }
+
+            if (breakdownChart) {
+                breakdownChart.data.labels = contractuelLabels;
+                breakdownChart.data.datasets[0].data = contractuelData;
+                breakdownChart.data.datasets[0].backgroundColor = contractuelColors;
+                breakdownChart.update();
+            } else {
+                breakdownChart = createBreakdownChart('breakdownChart',
+                    contractuelLabels,
+                    contractuelData,
+                    contractuelColors
+                );
+            }
+
+            document.getElementById('breakdown-info').innerHTML = `
+            <strong>Brut : ${totalBrut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong><br>
+            <span style="color: var(--text-secondary)">Net Payé : ${displayNet.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</span>
+        `;
+
+            // 2. TE Functionnaire Data
+            const teTb = d.simulated_brut_base_te || 0;
+            const teIfse = (d.simulated_ifse_te || 0) + (d.simulated_compl_te || 0);
+            const teCia = (!excludePrimes ? (d.simulated_cia_te || 0) : 0);
+
+            let teSft = 0;
+            if (!CONFIG.EXCLURE_SFT || !excludePrimes) {
+                teSft = d.sft || 0;
+            }
+
+            const teTotalBrut = teTb + teIfse + teCia + teSft;
+            const teNetPaye = getTeComparableNet(d);
+
+            const teDataRaw = [
+                parseFloat(teTb.toFixed(2)),
+                parseFloat(teIfse.toFixed(2)),
+                parseFloat(teSft.toFixed(2)),
+                parseFloat(teCia.toFixed(2))
+            ];
+
+            const teLabelsRaw = ['Indiciaire Base', 'IFSE (Part Fixe)', 'SFT (Famille)', 'CIA (Part Variable)'];
+            const teColorsRaw = ['#3b82f6', '#ec4899', '#a855f7', '#f59e0b'];
+
+            const teData = [];
+            const teLabels = [];
+            const teColors = [];
+
+            for (let i = 0; i < teDataRaw.length; i++) {
+                if (teDataRaw[i] > 0) {
+                    teData.push(teDataRaw[i]);
+                    teLabels.push(teLabelsRaw[i]);
+                    teColors.push(teColorsRaw[i]);
+                }
+            }
+
+            if (breakdownTeChart) {
+                breakdownTeChart.data.labels = teLabels;
+                breakdownTeChart.data.datasets[0].data = teData;
+                breakdownTeChart.data.datasets[0].backgroundColor = teColors;
+                breakdownTeChart.update();
+            } else {
+                breakdownTeChart = createBreakdownChart('breakdownTeChart',
+                    teLabels,
+                    teData,
+                    teColors
+                );
+            }
+
+            document.getElementById('breakdown-te-info').innerHTML = `
+            <strong>Brut : ${teTotalBrut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong><br>
+            <span style="color: #ec4899">Net Estimé : ${teNetPaye.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</span>
+        `;
+        }
+
+        function handleChartClick(e, elements) {
+            if (elements && elements.length > 0) {
+                const idx = elements[0].index;
+                const sel = document.getElementById('breakdown-month-select');
+                if (sel) sel.value = idx;
+                updateBreakdown(idx);
+            }
+        }
+
+        function getTooltipComments(context) {
+            const idx = context[0].dataIndex;
+            const d = (typeof getActiveData === 'function' ? getActiveData() : rawData)[idx];
+            if (!d) return '';
+            let note = '';
+            if (isMonthExcluded(d.date)) {
+                note += '\n🚫 Mois masqué des courbes et indicateurs';
+            }
+            if (d.traitement_brut === 0 || (d.note_alerte && d.note_alerte.includes('accessoire'))) {
+                note += '\nℹ️ Bulletin accessoire (aucun traitement indiciaire de base)';
+            } else if (d.note_alerte) {
+                note += `\n⚠️ ${d.note_alerte}`;
+            }
+            if (d.note_correction) {
+                note += `\n📝 ${d.note_correction}`;
+            }
+            if (d.date === '2024-03') {
+                note += '\n⚠️ Rattrapage de paye (Janv/Févr)';
+            } else if (d.date === '2024-06') {
+                note += '\nℹ️ Indemnités ponctuelles (télétravail/formation)';
+            } else if (d.date === '2024-07') {
+                note += '\n⚠️ Régularisation acompte (-1 801 €)';
+            }
+            return note;
+        }
+
+        function renderCharts() {
+            const ctxIndex = document.getElementById('evolutionChartIndex').getContext('2d');
+            const ctxValue = document.getElementById('evolutionChartValue').getContext('2d');
+            const { textColor, gridColor } = getChartColors();
+
+            const ref = BASE_REFS[selectedBaseKey];
+            const baseIpc = ref.ipc;
+            const baseSmic = ref.smic_net;
+            const activeData = getActiveData();
+            const labels = activeData.map(d => d.month_year);
+
+            // Salary normalization base is chosen by user or defaults to first month of activeData
+            const baseRefData = getBase100Data();
+            const baseSalary = getSalary(baseRefData);
+
+            // TE base for normalization is simulated TE net in the selected reference month
+            const refTeNet = getTeComparableNet(baseRefData);
+
+            // Normalizations (Base 100)
+            const rawSalarySeries = activeData.map(d => (getSalary(d) > 0 && !isMonthExcluded(d.date)) ? getSalary(d) : null);
+            
+            // Calcul de la série de salaires (lissée ou brute)
+            let processedSalarySeries = rawSalarySeries;
+            if (smooth3M && rawSalarySeries.length > 2) {
+                processedSalarySeries = rawSalarySeries.map((val, idx, arr) => {
+                    if (val === null) return null;
+                    let sum = 0;
+                    let count = 0;
+                    for (let offset = -1; offset <= 1; offset++) {
+                        const neighbor = arr[idx + offset];
+                        if (neighbor !== undefined && neighbor !== null) {
+                            sum += neighbor;
+                            count++;
+                        }
+                    }
+                    return count > 0 ? sum / count : val;
+                });
+            }
+
+            const normSalary = processedSalarySeries.map(val => (val !== null && baseSalary > 0) ? (val / baseSalary) * 100 : null);
+            const normIpc = activeData.map(d => (d.ipc && d.ipc > 0 && baseIpc > 0) ? (d.ipc / baseIpc) * 100 : null);
+            const normSmic = activeData.map(d => (d.smic_net / baseSmic) * 100);
+            const normTE = activeData.map(d => {
+                const teNet = getTeComparableNet(d);
+                return (teNet > 0 && refTeNet > 0) ? (teNet / refTeNet) * 100 : null;
+            });
+
+            // Real values
+            const realSalaryValues = processedSalarySeries;
+            const realIpcValues = activeData.map(d => (d.ipc && d.ipc > 0) ? d.ipc : null);
+            const realTEValues = activeData.map(d => {
+                const teNet = getTeComparableNet(d);
+                return teNet > 0 ? teNet : null;
+            });
+
+            // Custom style helpers for anomalies
+            const getPointRadius = context => {
+                const item = activeData[context.dataIndex];
+                if (!item || isMonthExcluded(item.date)) return 0;
+                return (item && item.note_alerte) ? 6 : 0;
+            };
+            const getPointColor = context => {
+                const item = activeData[context.dataIndex];
+                return (item && item.note_alerte) ? '#f59e0b' : '#3b82f6';
+            };
+            const getPointBorder = context => {
+                const item = activeData[context.dataIndex];
+                return (item && item.note_alerte) ? '#ffffff' : '#3b82f6';
+            };
+
+            const datasetsIndex = [
+                {
+                    label: `Index Salaire Net (Base 100 : ${baseRefData.month_year})`,
+                    data: normSalary,
+                    borderColor: '#3b82f6',
+                    borderWidth: 3,
+                    fill: false,
+                    tension: 0.3,
+                    spanGaps: true,
+                    pointRadius: context => getPointRadius(context),
+                    pointBackgroundColor: context => getPointColor(context),
+                    pointBorderColor: context => getPointBorder(context),
+                    pointHoverRadius: 7
+                },
+                {
+                    label: `Index Équivalent TE (Net estimé, Base 100 : ${baseRefData.month_year})`,
+                    data: normTE,
+                    borderColor: '#ec4899',
+                    borderWidth: 2.5,
+                    borderDash: [5, 2],
+                    fill: false,
+                    tension: 0.3,
+                    spanGaps: true,
+                    pointRadius: 0
+                },
+                {
+                    label: `Index Coût de la Vie / Inflation (Base 100 : ${ref.month_year})`,
+                    data: normIpc,
+                    borderColor: '#f43f5e',
+                    backgroundColor: 'transparent',
+                    borderWidth: 3,
+                    borderDash: [6, 6],
+                    tension: 0.3,
+                    pointRadius: 0
+                },
+
+                {
+                    label: `Index SMIC Net (Base 100 : ${ref.month_year})`,
+                    data: normSmic,
+                    borderColor: '#2dd4bf',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2.5,
+                    borderDash: [4, 4],
+                    tension: 0.3,
+                    pointRadius: 0
+                }
+            ];
+
+            const datasetsValue = [
+                {
+                    label: 'Salaire Net (€ perçu)',
+                    data: realSalaryValues,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 3,
+                    yAxisID: 'y-salary',
+                    fill: false,
+                    tension: 0.3,
+                    spanGaps: true,
+                    pointRadius: context => getPointRadius(context),
+                    pointBackgroundColor: context => getPointColor(context),
+                    pointBorderColor: context => getPointBorder(context),
+                    pointHoverRadius: 7
+                },
+                {
+                    label: 'Équivalent TE (Net estimé, €)',
+                    data: realTEValues,
+                    borderColor: '#ec4899',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2.5,
+                    borderDash: [5, 2],
+                    yAxisID: 'y-salary',
+                    tension: 0.3,
+                    spanGaps: true,
+                    pointRadius: 0
+                },
+
+                {
+                    label: 'Indice IPC INSEE (Base 2025)',
+                    data: realIpcValues,
+                    borderColor: '#f43f5e',
+                    backgroundColor: 'transparent',
+                    borderWidth: 3,
+                    borderDash: [6, 6],
+                    yAxisID: 'y-ipc',
+                    tension: 0.3,
+                    pointRadius: 0
+                },
+                {
+                    label: 'SMIC Net mensuel (€)',
+                    data: activeData.map(d => d.smic_net),
+                    borderColor: '#2dd4bf',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2.5,
+                    borderDash: [4, 4],
+                    yAxisID: 'y-salary',
+                    tension: 0.3,
+                    pointRadius: 0
+                }
+            ];
+
+            // 1. Render Index Chart
+            if (chartIndex) {
+                chartIndex.data.labels = labels;
+                chartIndex.data.datasets = datasetsIndex;
+                chartIndex.update();
+            } else {
+                chartIndex = new Chart(ctxIndex, {
+                    type: 'line',
+                    data: { labels, datasets: datasetsIndex },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: handleChartClick,
+                        plugins: {
+                            legend: { labels: { color: textColor, font: { family: 'Outfit', size: 11 } } },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                filter: item => item.raw !== null,
+                                titleFont: { family: 'Outfit', weight: 'bold' },
+                                bodyFont: { family: 'Outfit' },
+                                callbacks: { afterBody: getTooltipComments }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Outfit' } } },
+                            y: {
+                                grid: { color: gridColor },
+                                ticks: {
+                                    color: textColor,
+                                    font: { family: 'Outfit' },
+                                    callback: value => value.toFixed(0) + '%'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 2. Render Value Chart
+            if (chartValue) {
+                chartValue.data.labels = labels;
+                chartValue.data.datasets = datasetsValue;
+                chartValue.update();
+            } else {
+                chartValue = new Chart(ctxValue, {
+                    type: 'line',
+                    data: { labels, datasets: datasetsValue },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: handleChartClick,
+                        plugins: {
+                            legend: { labels: { color: textColor, font: { family: 'Outfit', size: 11 } } },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                filter: item => item.raw !== null,
+                                titleFont: { family: 'Outfit', weight: 'bold' },
+                                bodyFont: { family: 'Outfit' },
+                                callbacks: { afterBody: getTooltipComments }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Outfit' } } },
+                            'y-salary': {
+                                position: 'left',
+                                grid: { color: gridColor },
+                                ticks: { color: '#3b82f6', font: { family: 'Outfit' }, callback: value => value + ' €' }
+                            },
+                            'y-ipc': {
+                                position: 'right',
+                                grid: { drawOnChartArea: false },
+                                ticks: { color: '#f43f5e', font: { family: 'Outfit' } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function switchMode(mode) {
+            activeMode = mode;
+            document.querySelectorAll('.btn[data-mode]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            const indexBox = document.querySelector('.index-chart-box');
+            const valueBox = document.querySelector('.value-chart-box');
+            if (mode === 'index') {
+                indexBox.classList.remove('hidden-screen');
+                valueBox.classList.add('hidden-screen');
+            } else {
+                indexBox.classList.add('hidden-screen');
+                valueBox.classList.remove('hidden-screen');
+            }
+        }
+
+        // Adaptation des couleurs du graphique pour l'impression (mode clair)
+        window.addEventListener('beforeprint', () => {
+            // Force display / remove hidden class for print layout calculations
+            const indexBox = document.querySelector('.index-chart-box');
+            const valueBox = document.querySelector('.value-chart-box');
+            if (indexBox) {
+                indexBox.classList.remove('hidden-screen');
+                indexBox.offsetHeight; // Force immediate DOM reflow/layout flush
+            }
+            if (valueBox) {
+                valueBox.classList.remove('hidden-screen');
+                valueBox.offsetHeight; // Force immediate DOM reflow/layout flush
+            }
+
+            const shortMonths = {
+                '01': 'Janv', '02': 'Févr', '03': 'Mars', '04': 'Avr', '05': 'Mai', '06': 'Juin',
+                '07': 'Juil', '08': 'Août', '09': 'Sept', '10': 'Oct', '11': 'Nov', '12': 'Déc'
+            };
+            const activeData = getActiveData();
+            const shortLabels = activeData.map(d => {
+                const parts = d.date.split('-');
+                if (parts.length < 2) return d.month_year;
+                const yearShort = parts[0].substring(2);
+                const monthShort = shortMonths[parts[1]] || parts[1];
+                return monthShort + ' ' + yearShort;
+            });
+
+            [chartIndex, chartValue].forEach(c => {
+                if (c) {
+                    c.data.labels = shortLabels;
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.position = 'bottom';
+                        c.options.plugins.legend.labels.color = '#1e293b';
+                        c.options.plugins.legend.labels.font.size = 8;
+                        c.options.plugins.legend.labels.boxWidth = 10;
+                        c.options.plugins.legend.labels.padding = 4;
+                    }
+                    if (c.options.scales && c.options.scales.x) {
+                        c.options.scales.x.ticks.maxTicksLimit = 12;
+                        c.options.scales.x.ticks.maxRotation = 0;
+                        c.options.scales.x.ticks.minRotation = 0;
+                    }
+                    c.options.layout = { padding: { left: 15, right: 15 } };
+                }
+            });
+
+            [breakdownChart, breakdownTeChart].forEach(c => {
+                if (c) {
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.labels.color = '#1e293b';
+                        c.options.plugins.legend.labels.font.size = 7.5;
+                        c.options.plugins.legend.labels.boxWidth = 8;
+                        c.options.plugins.legend.labels.padding = 3;
+                    }
+                }
+            });
+
+            [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
+                if (c) {
+                    if (c.options.scales) {
+                        if (c.options.scales.x) {
+                            c.options.scales.x.grid.color = 'rgba(0, 0, 0, 0.06)';
+                            c.options.scales.x.ticks.color = '#1e293b';
+                        }
+                        if (c.options.scales.y) {
+                            c.options.scales.y.grid.color = 'rgba(0, 0, 0, 0.06)';
+                            c.options.scales.y.ticks.color = '#1e293b';
+                        }
+                        if (c.options.scales['y-salary']) {
+                            c.options.scales['y-salary'].grid.color = 'rgba(0, 0, 0, 0.06)';
+                            c.options.scales['y-salary'].ticks.color = '#1e293b';
+                        }
+                        if (c.options.scales['y-ipc']) {
+                            c.options.scales['y-ipc'].ticks.color = '#1e293b';
+                        }
+                    }
+                    c.resize();
+                    c.update('none');
+                }
+            });
+        });
+
+        window.addEventListener('afterprint', () => {
+            // Restore screen layout display status
+            switchMode(activeMode);
+
+            const activeData = getActiveData();
+            const originalLabels = activeData.map(d => d.month_year);
+
+            [chartIndex, chartValue].forEach(c => {
+                if (c) {
+                    c.data.labels = originalLabels;
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.position = 'top';
+                        c.options.plugins.legend.labels.color = '#94a3b8';
+                        c.options.plugins.legend.labels.font.size = 11;
+                        c.options.plugins.legend.labels.boxWidth = 40;
+                        c.options.plugins.legend.labels.padding = 10;
+                    }
+                    if (c.options.scales && c.options.scales.x) {
+                        delete c.options.scales.x.ticks.maxTicksLimit;
+                        delete c.options.scales.x.ticks.maxRotation;
+                        delete c.options.scales.x.ticks.minRotation;
+                    }
+                    delete c.options.layout;
+                }
+            });
+
+            [breakdownChart, breakdownTeChart].forEach(c => {
+                if (c) {
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.labels.color = '#94a3b8';
+                        c.options.plugins.legend.labels.font.size = 9;
+                        c.options.plugins.legend.labels.boxWidth = 10;
+                        c.options.plugins.legend.labels.padding = 4;
+                    }
+                }
+            });
+
+            [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
+                if (c) {
+                    if (c.options.scales) {
+                        if (c.options.scales.x) {
+                            c.options.scales.x.grid.color = 'rgba(255, 255, 255, 0.03)';
+                            c.options.scales.x.ticks.color = '#94a3b8';
+                        }
+                        if (c.options.scales.y) {
+                            c.options.scales.y.grid.color = 'rgba(255, 255, 255, 0.03)';
+                            c.options.scales.y.ticks.color = '#94a3b8';
+                        }
+                        if (c.options.scales['y-salary']) {
+                            c.options.scales['y-salary'].grid.color = 'rgba(255, 255, 255, 0.03)';
+                            c.options.scales['y-salary'].ticks.color = '#3b82f6';
+                        }
+                        if (c.options.scales['y-ipc']) {
+                            c.options.scales['y-ipc'].ticks.color = '#f43f5e';
+                        }
+                    }
+                    setTimeout(() => {
+                        c.resize();
+                        c.update('none');
+                    }, 100);
+                }
+            });
+        });
+
+        // Initialize Chart & Metrics
+        const breakdownSelect = document.getElementById('breakdown-month-select');
+        rawData.forEach((d, i) => {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.textContent = d.month_year;
+            breakdownSelect.appendChild(opt);
+        });
+        breakdownSelect.value = rawData.length - 1;
+
+        // Set the print month name immediately
+        const printMonthSpan = document.getElementById('print-month-name');
+        if (printMonthSpan) {
+            printMonthSpan.textContent = breakdownSelect.options[breakdownSelect.selectedIndex].text;
+        }
+
+        breakdownSelect.addEventListener('change', () => {
+            const idx = parseInt(breakdownSelect.value);
+            updateBreakdown(idx);
+            if (printMonthSpan) {
+                printMonthSpan.textContent = breakdownSelect.options[breakdownSelect.selectedIndex].text;
+            }
+        });
+
+        initExcludedMonths();
+        populateBaseDropdown();
+        populateStartPointDropdown();
+        updateExcludedMonthsUI();
+        updateMetrics();
+        updateTable();
+        if (typeof Chart !== 'undefined') {
+            renderCharts();
+        } else {
+            console.warn("Chart.js n'a pas pu être chargé (pas d'accès internet). Le graphique ne sera pas affiché.");
+        }
+        updateBreakdown(rawData.length - 1);
+    </script>
+
+    <!-- Modal Paramétrage -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button onclick="document.getElementById('settings-modal').style.display='none'" class="modal-close-btn">&times;</button>
+            <h2 class="modal-title">⚙️ Paramétrage</h2>
+            <form id="simulation-form" onsubmit="submitSimulation(event)">
+                <div class="modal-section">
+                    <h3 class="modal-section-title">
+                        🏛️ Simulation Réforme Quasi-Statut (2027)
+                    </h3>
+                    
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Établissement</label>
+                        <select id="cfg-reforme-etab" onchange="updateReformePreviewUI(); onSimulationInput();" class="modal-control">
+                            <option value="OFB">OFB (Office Français de la Biodiversité)</option>
+                            <option value="PNX_CONSERVATOIRE">Parcs Nationaux / EPMP / Conservatoire</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Catégorie d'emploi QSE</label>
+                        <select id="cfg-reforme-cat" onchange="onReformeCatChange(); onSimulationInput();" class="modal-control">
+                            <option value="A+2">A+2 - Direction / ICPEF</option>
+                            <option value="A+1">A+1 - Cadre Dirigeant / IPEF</option>
+                            <option value="A2">A2 - Cadre Supérieur / IDTPE</option>
+                            <option value="A1">A1 - Cadre / ITPE</option>
+                            <option value="B2">B2 - Technicien Supérieur / TSCDD</option>
+                            <option value="B1">B1 - Technicien / SACDD / TE</option>
+                            <option value="C2">C2 - Agent Technique Principal</option>
+                            <option value="C1">C1 - Agent Administratif / Tech.</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem; display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="cfg-reforme-risque" onchange="updateReformePreviewUI(); onSimulationInput();" style="width: 18px; height: 18px; accent-color: #3b82f6; cursor: pointer;">
+                        <label for="cfg-reforme-risque" style="font-size: 0.85rem; color: var(--text-primary); cursor: pointer;">
+                            Agent police comm./assermenté (Prime de risque)
+                        </label>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Modulation Sujétion / Complémentaire (€/an brut)</label>
+                        <input type="number" id="cfg-reforme-mod" oninput="updateReformePreviewUI(); onSimulationInput();" placeholder="0.00" step="50" class="modal-control">
+                    </div>
+
+                    <div id="reforme-preview-box" class="modal-preview-box">
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h3 class="modal-section-title">
+                        👤 Profil Comparatif Titulaire (Écart Statut)
+                    </h3>
+                    
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Grade Titulaire cible</label>
+                        <select id="cfg-te-grade" onchange="onSimulationInput()" class="modal-control">
+                            <option value="B1">B1 - Technicien de l'Environnement (TE)</option>
+                            <option value="B2">B2 - Technicien Supérieur de l'Environnement (TSE)</option>
+                            <option value="B3">B3 - Contrôleur Technicien de l'Environnement (CTE)</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Groupe de fonction IFSE</label>
+                        <select id="cfg-te-groupe" onchange="onSimulationInput()" class="modal-control">
+                            <option value="1">Groupe 1 (Encadrement / Expertise)</option>
+                            <option value="2">Groupe 2 (Spécialiste / Responsabilité)</option>
+                            <option value="3">Groupe 3 (Exécution / Terrain)</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Complément d'affectation IFSE</label>
+                        <select id="cfg-te-complement" onchange="onSimulationInput()" class="modal-control">
+                            <option value="NONE">Aucun</option>
+                            <option value="IDF">Île-de-France (IDF)</option>
+                            <option value="BMI">Brigade Mobile (BMI)</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Mode de calcul du CIA</label>
+                        <select id="cfg-te-cia-mode" onchange="toggleCiaModeUI(); onSimulationInput();" class="modal-control">
+                            <option value="CUSTOM">Montant Annuel Librement Saisi (€)</option>
+                            <option value="BAREME">Barème par Niveau de Poste & Performance</option>
+                        </select>
+                    </div>
+
+                    <div id="cia-bareme-box" style="display: flex; gap: 0.5rem; margin-bottom: 0.8rem;">
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.8rem; color: var(--text-secondary);">Niveau Poste</label>
+                            <select id="cfg-te-cia-poste" onchange="onSimulationInput()" class="modal-control">
+                                <option value="A">A - CSD</option>
+                                <option value="B">B - CSD a</option>
+                                <option value="C">C - CUT / Chef BMI</option>
+                                <option value="D">D - Autres fonctions</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="font-size: 0.8rem; color: var(--text-secondary);">Évaluation</label>
+                            <select id="cfg-te-cia-perf" onchange="onSimulationInput()" class="modal-control">
+                                <option value="1">Niveau 1</option>
+                                <option value="2">Niveau 2</option>
+                                <option value="3">Niveau 3 (Standard)</option>
+                                <option value="4">Niveau 4</option>
+                                <option value="5">Niveau 5</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="cia-custom-box" style="margin-bottom: 0.5rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">CIA Annuel Brut (€)</label>
+                        <input type="number" id="cfg-te-cia-custom" oninput="onSimulationInput()" placeholder="250.00" step="10" class="modal-control">
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h3 class="modal-section-title">
+                        🎛️ Simulations et projections optionnelles
+                    </h3>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.8rem; line-height: 1.4;">
+                        Les champs ci-dessous sont facultatifs. Vos indices, compléments et taux réels sont déjà détectés automatiquement sur vos bulletins de paie. Renseignez ces champs uniquement pour simuler un scénario prévisionnel (changement d'échelon, variation de taux, etc.).
+                    </p>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Portée de la simulation</label>
+                        <select id="sim-scope" onchange="onSimulationInput()" class="modal-control">
+                            <option value="last">Dernier mois uniquement (projection future)</option>
+                            <option value="all">Toute la période historique (simulation globale)</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                            Indice majoré simulé (projection)
+                            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver l'indice réel calculé depuis votre bulletin.</span>
+                        </label>
+                        <input type="number" id="sim-indice" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="1" class="modal-control">
+                        <div id="sim-echelon-hint" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">Détection automatique active (valeur issue du bulletin).</div>
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                            SFT brut simulé (€)
+                            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver le SFT réel.</span>
+                        </label>
+                        <input type="number" id="sim-sft" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.01" class="modal-control">
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                            ISR part fixe simulée (€)
+                            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver la part fixe réelle.</span>
+                        </label>
+                        <input type="number" id="sim-isr" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.01" class="modal-control">
+                    </div>
+
+                    <div style="margin-bottom: 0.8rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                            Taux de prélèvement à la source simulé (%)
+                            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver le taux réel.</span>
+                        </label>
+                        <input type="number" id="sim-taux" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.1" class="modal-control">
+                    </div>
+
+                    <details style="margin-top: 0.8rem; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 0.8rem; background: var(--input-bg);">
+                        <summary style="font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--text-secondary);">⚙️ Paramètres avancés (Point d'indice et PMSS)</summary>
+                        <div style="margin-top: 0.6rem;">
+                            <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Valeur simulée du point d'indice (€)</label>
+                            <input type="number" id="adv-point-indice" oninput="onSimulationInput()" placeholder="Par défaut : historique INSEE" step="0.00001" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
+                        </div>
+                        <div style="margin-top: 0.6rem;">
+                            <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Plafond Sécurité Sociale - PMSS (€)</label>
+                            <input type="number" id="adv-pmss" oninput="onSimulationInput()" placeholder="Par défaut : 4005.00" step="1" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
+                        </div>
+                    </details>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span id="save-status-indicator" style="font-size: 0.8rem; color: #10b981; font-weight: 500;">⚡ Calcul en direct</span>
+                </div>
+
+                <button type="submit"
+                    style="width: 100%; background: #3b82f6; color: white; border: none; padding: 0.8rem; border-radius: 8px; font-weight: 600; font-family: inherit; font-size: 1rem; cursor: pointer; transition: background 0.2s;">
+                    Fermer et Enregistrer
+                </button>
+                <button type="button" onclick="resetSimulation()" class="btn-danger"
+                    style="width: 100%; margin-top: 0.5rem; padding: 0.6rem; border-radius: 8px; font-weight: 600; font-family: inherit; font-size: 0.9rem; cursor: pointer; transition: background 0.2s;">
+                    Réinitialiser
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Correction Manuelle de Bulletin -->
+    <div id="correction-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 500px;">
+            <button onclick="document.getElementById('correction-modal').style.display='none'" class="modal-close-btn">&times;</button>
+            <h2 class="modal-title">✏️ Ajustement Manuel — <span id="corr-month-title"></span></h2>
+            <form id="correction-form" onsubmit="submitCorrection(event)">
+                <input type="hidden" id="corr-date">
+                <div style="margin-bottom: 0.8rem;">
+                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Payé Réel Perçu (€)</label>
+                    <input type="number" id="corr-net-paye" step="0.01" class="modal-control">
+                </div>
+                <div style="margin-bottom: 0.8rem;">
+                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Fiscal / Avant Impôt (€)</label>
+                    <input type="number" id="corr-net-avant" step="0.01" class="modal-control">
+                </div>
+                <div style="margin-bottom: 0.8rem;">
+                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Social (€)</label>
+                    <input type="number" id="corr-net-social" step="0.01" class="modal-control">
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Commentaire / Justification</label>
+                    <input type="text" id="corr-comment" placeholder="Ex: Régularisation acompte ou rappel" class="modal-control">
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="submit" style="flex: 1; background: #3b82f6; color: white; border: none; padding: 0.7rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                        Enregistrer
+                    </button>
+                    <button type="button" onclick="deleteCorrection()" class="btn-danger" style="padding: 0.7rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                        Supprimer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const grilleTE = {
+            353: 'TE Ech 1', 359: 'TE Ech 2', 364: 'TE Ech 3', 374: 'TE Ech 4', 386: 'TE Ech 5',
+            395: 'TE Ech 6', 413: 'TE Ech 7', 430: 'TE Ech 8', 445: 'TE Ech 9', 463: 'TE Ech 10',
+            485: 'TE Ech 11', 503: 'TE Ech 12', 533: 'TE Ech 13'
+        };
+
+        const simIndiceInput = document.getElementById('sim-indice');
+        const simEchelonHint = document.getElementById('sim-echelon-hint');
+
+        if (simIndiceInput) {
+            simIndiceInput.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                if (!val) {
+                    simEchelonHint.textContent = 'Détection automatique active (valeur issue du bulletin).';
+                    simEchelonHint.style.color = 'var(--text-muted)';
+                    return;
+                }
+                simEchelonHint.style.color = '#10b981';
+                if (grilleTE[val]) {
+                    simEchelonHint.textContent = `Correspondance indicative : ${grilleTE[val]}`;
+                } else {
+                    simEchelonHint.textContent = `Pas de correspondance exacte en TE classe normale.`;
+                }
+            });
+        }
+
+        function updateReformePreviewUI() {
+            const etab = document.getElementById('cfg-reforme-etab')?.value || 'OFB';
+            const cat = document.getElementById('cfg-reforme-cat')?.value || 'B1';
+            const risque = document.getElementById('cfg-reforme-risque')?.checked;
+            const mod = parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0;
+
+            const bareme = REFORME_BAREMES[cat] || REFORME_BAREMES['B1'];
+            const socle = (etab === 'PNX_CONSERVATOIRE' || etab === 'PNX') ? bareme.socle_pnx : bareme.socle_ofb;
+            const varPart = bareme.var;
+            const primeRisque = (risque && bareme.risque) ? bareme.risque : 0;
+            const totalBrut = socle + varPart + primeRisque + mod;
+            const mensuelBrut = totalBrut / 12;
+
+            const previewEl = document.getElementById('reforme-preview-box');
+            if (previewEl) {
+                previewEl.innerHTML = `<strong>Hausse annuelle estimée :</strong> +${totalBrut.toLocaleString('fr-FR')} €/an brut (+${mensuelBrut.toFixed(1)} €/mois)<br>` +
+                    `<span style="font-size:0.75rem; color:var(--text-secondary);">Socle: +${socle}€ | Var: +${varPart}€` +
+                    (primeRisque > 0 ? ` | Risque: +${primeRisque}€` : '') +
+                    (mod > 0 ? ` | Mod.: +${mod}€` : '') + `</span>`;
+            }
+        }
+
+        function onReformeCatChange() {
+            const cat = document.getElementById('cfg-reforme-cat')?.value || 'B1';
+            const bareme = REFORME_BAREMES[cat];
+            if (bareme && bareme.te_grade) {
+                const gradeSel = document.getElementById('cfg-te-grade');
+                if (gradeSel) {
+                    gradeSel.value = bareme.te_grade;
+                }
+            }
+            updateReformePreviewUI();
+        }
+
+        function initSettingsUI() {
+            initSmoothUI();
+
+            if (typeof CONFIG !== 'undefined') {
+                const selEtab = document.getElementById('cfg-reforme-etab');
+                const selCat = document.getElementById('cfg-reforme-cat');
+                const chkRisque = document.getElementById('cfg-reforme-risque');
+                const inpMod = document.getElementById('cfg-reforme-mod');
+
+                if (selEtab && CONFIG.ETABLISSEMENT) selEtab.value = CONFIG.ETABLISSEMENT;
+                if (selCat && CONFIG.CATEGORIE_QSE) selCat.value = CONFIG.CATEGORIE_QSE;
+                if (chkRisque) chkRisque.checked = !!CONFIG.REFORME_PRIME_RISQUE;
+                if (inpMod) inpMod.value = CONFIG.REFORME_MODULATION || 0;
+
+                const selGrade = document.getElementById('cfg-te-grade');
+                const selGroupe = document.getElementById('cfg-te-groupe');
+                const selCompl = document.getElementById('cfg-te-complement');
+                const selCiaMode = document.getElementById('cfg-te-cia-mode');
+                const selCiaPoste = document.getElementById('cfg-te-cia-poste');
+                const selCiaPerf = document.getElementById('cfg-te-cia-perf');
+                const inpCiaCustom = document.getElementById('cfg-te-cia-custom');
+
+                if (selGrade && CONFIG.TE_GRADE_CIBLE) selGrade.value = CONFIG.TE_GRADE_CIBLE;
+                if (selGroupe && CONFIG.TE_GROUPE_CIBLE) selGroupe.value = CONFIG.TE_GROUPE_CIBLE;
+                if (selCompl && CONFIG.TE_COMPLEMENT) selCompl.value = CONFIG.TE_COMPLEMENT;
+                if (selCiaMode && CONFIG.TE_CIA_MODE) selCiaMode.value = CONFIG.TE_CIA_MODE;
+                if (selCiaPoste && CONFIG.TE_CIA_NIVEAU_POSTE) selCiaPoste.value = CONFIG.TE_CIA_NIVEAU_POSTE;
+                if (selCiaPerf && CONFIG.TE_CIA_NIVEAU_PERF) selCiaPerf.value = CONFIG.TE_CIA_NIVEAU_PERF;
+                if (inpCiaCustom && CONFIG.TE_CIA_ANNUEL) inpCiaCustom.value = CONFIG.TE_CIA_ANNUEL;
+
+                const inpIndice = document.getElementById('sim-indice');
+                const inpSft = document.getElementById('sim-sft');
+                const inpIsr = document.getElementById('sim-isr');
+                const inpTaux = document.getElementById('sim-taux');
+
+                if (inpIndice) {
+                    inpIndice.value = CONFIG.SIM_INDICE || '';
+                    inpIndice.dispatchEvent(new Event('input'));
+                }
+                if (inpSft && CONFIG.SIM_SFT) inpSft.value = CONFIG.SIM_SFT;
+                if (inpIsr && CONFIG.SIM_ISR) inpIsr.value = CONFIG.SIM_ISR;
+                if (inpTaux && CONFIG.SIM_TAUX_PAS) inpTaux.value = CONFIG.SIM_TAUX_PAS;
+
+                toggleCiaModeUI();
+                updateReformePreviewUI();
+            }
+        }
+
+        function toggleCiaModeUI() {
+            const mode = document.getElementById('cfg-te-cia-mode')?.value;
+            const baremeBox = document.getElementById('cia-bareme-box');
+            const customBox = document.getElementById('cia-custom-box');
+            if (mode === 'BAREME') {
+                if (baremeBox) baremeBox.style.display = 'flex';
+                if (customBox) customBox.style.display = 'none';
+            } else {
+                if (baremeBox) baremeBox.style.display = 'none';
+                if (customBox) customBox.style.display = 'block';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', initSettingsUI);
+
+        let simDebounceTimer = null;
+
+        function onSimulationInput() {
+            recalculateAll_JS();
+            const ind = document.getElementById('save-status-indicator');
+            if (ind) ind.innerText = "⚡ Calcul en direct...";
+            clearTimeout(simDebounceTimer);
+            simDebounceTimer = setTimeout(() => {
+                saveSimulationConfigAsync();
+            }, 400);
+        }
+
+        async function saveSimulationConfigAsync() {
+            const etabVal = document.getElementById('cfg-reforme-etab')?.value || 'OFB';
+            const catVal = document.getElementById('cfg-reforme-cat')?.value || 'B1';
+            const risqueVal = document.getElementById('cfg-reforme-risque')?.checked || false;
+            const modVal = parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0.0;
+
+            const bareme = REFORME_BAREMES[catVal] || REFORME_BAREMES['B1'];
+            const socleVal = (etabVal === 'PNX_CONSERVATOIRE' || etabVal === 'PNX') ? bareme.socle_pnx : bareme.socle_ofb;
+            const varVal = bareme.var;
+
+            const indiceVal = document.getElementById('sim-indice')?.value;
+            const sftVal = document.getElementById('sim-sft')?.value;
+            const isrVal = document.getElementById('sim-isr')?.value;
+            const tauxVal = document.getElementById('sim-taux')?.value;
+
+            const cfgPayload = {
+                etablissement: etabVal,
+                categorie_qse: catVal,
+                reforme_prime_risque: risqueVal,
+                reforme_modulation: modVal,
+                reforme_hausse_socle: socleVal,
+                reforme_hausse_var: varVal,
+                grade: document.getElementById('cfg-te-grade')?.value,
+                groupe: parseInt(document.getElementById('cfg-te-groupe')?.value) || 3,
+                zone: document.getElementById('cfg-te-complement')?.value,
+                cia_mode: document.getElementById('cfg-te-cia-mode')?.value,
+                cia_poste: document.getElementById('cfg-te-cia-poste')?.value,
+                cia_perf: parseInt(document.getElementById('cfg-te-cia-perf')?.value) || 3,
+                cia_custom: parseFloat(document.getElementById('cfg-te-cia-custom')?.value) || 200.0
+            };
+            cfgPayload.sim_indice = (indiceVal && !isNaN(parseFloat(indiceVal)) && parseFloat(indiceVal) > 0) ? parseFloat(indiceVal) : null;
+            cfgPayload.sim_sft = (sftVal && !isNaN(parseFloat(sftVal)) && parseFloat(sftVal) >= 0) ? parseFloat(sftVal) : null;
+            cfgPayload.sim_isr = (isrVal && !isNaN(parseFloat(isrVal)) && parseFloat(isrVal) >= 0) ? parseFloat(isrVal) : null;
+            cfgPayload.sim_taux_pas = (tauxVal && !isNaN(parseFloat(tauxVal)) && parseFloat(tauxVal) >= 0) ? parseFloat(tauxVal) : null;
+
+            try {
+                localStorage.setItem('qse_sim_config', JSON.stringify(cfgPayload));
+            } catch (e) {}
+
+            const ind = document.getElementById('save-status-indicator');
+            try {
+                const res = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(cfgPayload)
+                });
+                if (res.ok) {
+                    if (ind) ind.innerText = "💾 Paramètres enregistrés sur disque";
+                }
+            } catch (err) {
+                if (ind) ind.innerText = "⚡ Mode local (calcul en direct)";
+            }
+        }
+
+        async function submitSimulation(e) {
+            if (e) e.preventDefault();
+            await saveSimulationConfigAsync();
+            document.getElementById('settings-modal').style.display = 'none';
+        }
+
+        async function resetSimulation() {
+            const inpIndice = document.getElementById('sim-indice');
+            const inpSft = document.getElementById('sim-sft');
+            const inpIsr = document.getElementById('sim-isr');
+            const inpTaux = document.getElementById('sim-taux');
+            const advPoint = document.getElementById('adv-point-indice');
+            const advPmss = document.getElementById('adv-pmss');
+
+            if (inpIndice) inpIndice.value = '';
+            if (inpSft) inpSft.value = '';
+            if (inpIsr) inpIsr.value = '';
+            if (inpTaux) inpTaux.value = '';
+            if (advPoint) advPoint.value = '';
+            if (advPmss) advPmss.value = '';
+
+            try {
+                localStorage.removeItem('qse_sim_config');
+            } catch (e) {}
+
+            try {
+                await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ clear_overrides: true })
+                });
+            } catch (err) {}
+
+            recalculateAll_JS();
+            const ind = document.getElementById('save-status-indicator');
+            if (ind) ind.innerText = "⚡ Simulations réinitialisées";
+        }
+
+        async function triggerReloadPDFs() {
+            const btn = document.getElementById('btn-reload-pdfs');
+            if (btn) btn.innerText = "⏳ Recherche...";
+            try {
+                const res = await fetch('/api/reload', { method: 'POST' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.rawData && data.rawData.length > 0) {
+                        rawData.length = 0;
+                        originalRawData.length = 0;
+                        data.rawData.forEach(item => {
+                            rawData.push(item);
+                            originalRawData.push(Object.assign({}, item));
+                        });
+                        populateStartPointDropdown();
+                        recalculateAll_JS();
+                        alert(`Actualisation réussie : ${data.imported} nouveau(x) bulletin(s) importé(s), ${data.total} au total.`);
+                    }
+                } else {
+                    alert("Impossible d'actualiser (serveur non disponible).");
+                }
+            } catch (e) {
+                alert("Mode hors serveur : l'actualisation automatique nécessite le programme Go actif.");
+            } finally {
+                if (btn) btn.innerText = "📥 Actualiser les bulletins";
+            }
+        }
+
+        function openCorrectionModal(dateKey) {
+            const d = rawData.find(item => item.date === dateKey);
+            if (!d) return;
+
+            document.getElementById('corr-month-title').innerText = d.month_year;
+            document.getElementById('corr-date').value = dateKey;
+            document.getElementById('corr-net-paye').value = d.net_paye ? d.net_paye.toFixed(2) : '';
+            document.getElementById('corr-net-avant').value = d.net_avant_impot ? d.net_avant_impot.toFixed(2) : '';
+            document.getElementById('corr-net-social').value = d.net_social ? d.net_social.toFixed(2) : '';
+            document.getElementById('corr-comment').value = d.note_correction || '';
+
+            document.getElementById('correction-modal').style.display = 'flex';
+        }
+
+        async function submitCorrection(e) {
+            e.preventDefault();
+            const dateKey = document.getElementById('corr-date').value;
+            const d = rawData.find(item => item.date === dateKey);
+            const orig = originalRawData.find(item => item.date === dateKey);
+            if (!d) return;
+
+            const netPaye = parseFloat(document.getElementById('corr-net-paye').value);
+            const netAvant = parseFloat(document.getElementById('corr-net-avant').value);
+            const netSocial = parseFloat(document.getElementById('corr-net-social').value);
+            const comment = document.getElementById('corr-comment').value;
+
+            if (!isNaN(netPaye)) d.net_paye = netPaye;
+            if (!isNaN(netAvant)) d.net_avant_impot = netAvant;
+            if (!isNaN(netSocial)) d.net_social = netSocial;
+            d.note_correction = comment;
+
+            if (orig) {
+                if (!isNaN(netPaye)) orig.net_paye = netPaye;
+                if (!isNaN(netAvant)) orig.net_avant_impot = netAvant;
+                if (!isNaN(netSocial)) orig.net_social = netSocial;
+                orig.note_correction = comment;
+            }
+
+            const payload = {
+                correction_date: dateKey,
+                correction_comment: comment
+            };
+            if (!isNaN(netPaye)) payload.correction_net_paye = netPaye;
+            if (!isNaN(netAvant)) payload.correction_net_avant = netAvant;
+            if (!isNaN(netSocial)) payload.correction_net_social = netSocial;
+
+            try {
+                await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {}
+
+            document.getElementById('correction-modal').style.display = 'none';
+            recalculateAll_JS();
+        }
+
+        async function deleteCorrection() {
+            const dateKey = document.getElementById('corr-date').value;
+            const d = rawData.find(item => item.date === dateKey);
+            const orig = originalRawData.find(item => item.date === dateKey);
+            if (d) d.note_correction = '';
+            if (orig) orig.note_correction = '';
+
+            try {
+                await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        correction_date: dateKey,
+                        delete_correction: true
+                    })
+                });
+            } catch (err) {}
+
+            document.getElementById('correction-modal').style.display = 'none';
+            recalculateAll_JS();
+        }
+    </script>
+
+</body>
+
+</html>
