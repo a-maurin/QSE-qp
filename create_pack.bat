@@ -21,13 +21,9 @@ copy Lancer_QSE-qp.bat QSE-qp_pack\ >nul
 copy README.md QSE-qp_pack\ >nul
 copy Lisez_moi_Lancement.txt QSE-qp_pack\ >nul
 copy vGO\QSE-qp.exe QSE-qp_pack\vGO\ >nul
-if exist vGO\config.txt (
-    copy vGO\config.txt QSE-qp_pack\vGO\ >nul
-) else (
-    copy vGO\config.txt.dist QSE-qp_pack\vGO\config.txt >nul
-)
+copy vGO\config.txt.dist QSE-qp_pack\vGO\config.txt >nul
 copy vGO\template.html QSE-qp_pack\vGO\ >nul
-copy doc\grille_te.csv QSE-qp_pack\vGO\ >nul
+copy vGO\grille_te.csv QSE-qp_pack\vGO\ >nul
 
 echo Creation de l'archive QSE-qp_pack.zip...
 powershell -Command "Compress-Archive -Path 'QSE-qp_pack\*' -DestinationPath 'QSE-qp_pack.zip' -Force"

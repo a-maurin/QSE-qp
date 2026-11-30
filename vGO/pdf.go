@@ -257,42 +257,66 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	netSocialVal := parseFloatSafe(netSocial)
 	netAvantVal := parseFloatSafe(netAvant)
 
-	var totalPrimesBrut float64
-	var totalPonctuelPrimesNet float64
-	var totalPonctuelPrimesBrut float64
+	var totalPrimesSoumisesBrut float64
+	var totalPonctuelSoumisBrut float64
+	var fraisExoneresBrut float64
 	var isrFixe float64
 	var isrResults float64
 
+	seenCodes := make(map[string]bool)
+
+	// 1. Remboursements de frais exonérés de cotisations sociales (brut = net)
+	// Code 200042 : Forfait télétravail
+	if val := getSumForCode(text, "200042", 150); val != nil {
+		fraisExoneresBrut += *val
+		seenCodes["200042"] = true
+	}
+
+	// 2. Primes statutaires identifiées explicitement
 	if val := getSumForCode(text, "202468", 150); val != nil {
 		isrFixe = *val
+		totalPrimesSoumisesBrut += *val
+		seenCodes["202468"] = true
 	}
 	if val := getSumForCode(text, "202470", 150); val != nil {
 		isrResults = *val
+		totalPrimesSoumisesBrut += *val
+		seenCodes["202470"] = true
 	}
 
+	// 3. Éléments ponctuels soumis à cotisations sociales (hors rémunération statutaire récurrente)
+	// Code 201670 : Vacation formation / recrutement ; Code 201872 : Indemnité d'astreinte
+	for _, codePonctuel := range []string{"201670", "201872"} {
+		if val := getSumForCode(text, codePonctuel, 150); val != nil {
+			totalPrimesSoumisesBrut += *val
+			totalPonctuelSoumisBrut += *val
+			seenCodes[codePonctuel] = true
+		}
+	}
+
+	// 4. Autres primes déclarées dans config.txt (sans double comptage)
 	for _, prime := range config.Primes {
+		if prime.Code == "800011" || seenCodes[prime.Code] {
+			continue
+		}
 		if val := getSumForCode(text, prime.Code, 150); val != nil {
 			valFloat := *val
-			if prime.Code == "800011" {
-				// acompte déjà traité
+			seenCodes[prime.Code] = true
+			if prime.NetRate >= 0.999 {
+				fraisExoneresBrut += valFloat
 			} else {
-				totalPrimesBrut += valFloat
+				totalPrimesSoumisesBrut += valFloat
 				if prime.Exceptional {
-					totalPonctuelPrimesNet += valFloat * prime.NetRate
-					if prime.Code != "202470" {
-						totalPonctuelPrimesBrut += valFloat
-					}
-				}
-				if prime.Code == "202468" && isrFixe == 0 {
-					isrFixe = valFloat
-				} else if prime.Code == "202470" && isrResults == 0 {
-					isrResults = valFloat
+					totalPonctuelSoumisBrut += valFloat
 				}
 			}
 		}
 	}
 
-	brutTotal := round(tBrut + sft + totalPrimesBrut)
+	annee := extractYear(dateKey)
+	bareme := GetBaremeSocial(annee)
+
+	brutTotal := round(tBrut + sft + totalPrimesSoumisesBrut + fraisExoneresBrut)
 
 	var smic float64
 	if dateKey < "2024-11" {
@@ -309,7 +333,7 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 
 	sftNet := 0.0
 	if config.ExclureSft {
-		sftNet = sft * (1.0 - (TauxCSGDeductible+TauxCSGNonDeductible+TauxCRDS)*AbattementFraisPro)
+		sftNet = sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 	}
 
 	var noteCorrection string
@@ -327,9 +351,20 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	}
 
 	pointIndice := getPointIndice(dateKey)
-	resQSE := CalculerNetQSE(tBrut, totalPrimesBrut, sft)
+	resQSE := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut, sft)
+	resQSEHorsPonctuels := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut, sft)
+	resQSEFixe := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut-isrResults, sft)
 
-	var tibTE, primesTE, baseIfseTE, complTE, ciaTE float64
+	ponctuelSoumisNet := 0.0
+	if totalPonctuelSoumisBrut > 0 {
+		ponctuelSoumisNet = round(resQSE.NetAPayer - resQSEHorsPonctuels.NetAPayer)
+	}
+	isrResultatsNet := 0.0
+	if isrResults > 0 {
+		isrResultatsNet = round(resQSEHorsPonctuels.NetAPayer - resQSEFixe.NetAPayer)
+	}
+
+	var tibTE, primesTE, primesTEFixe, baseIfseTE, complTE, ciaTE float64
 	var noteAlerte string
 	if tBrut > 0 {
 		inmQSE := int(math.Round(tBrut / pointIndice))
@@ -367,7 +402,8 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 
 		ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
 		ciaTE = ciaAnnuel / 12.0
-		primesTE = baseIfseTE + complTE + ciaTE
+		primesTEFixe = baseIfseTE + complTE
+		primesTE = primesTEFixe + ciaTE
 	}
 
 	sftTE := 0.0
@@ -375,11 +411,19 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		sftTE = sft
 	}
 
-	resTE := CalculerNetTE(tibTE, primesTE, sftTE, 0.0)
+	resTE := CalculerNetTEParAnnee(annee, tibTE, primesTE, sftTE, 0.0)
+	resTEFixe := CalculerNetTEParAnnee(annee, tibTE, primesTEFixe, sftTE, 0.0)
 
-	netRecurrentVal := round(netAvantVal - (sftNet + totalPonctuelPrimesNet))
-	if netRecurrentVal <= 0 && netPayeAjuste > 0 {
-		netRecurrentVal = round(netPayeAjuste - sftNet)
+	// Net récurrent symétrique : exclut uniquement les remboursements de frais exonérés (1:1)
+	// et les éléments ponctuels soumis à cotisations (net exact du millésime), tout en conservant
+	// l'ISR part résultats face au CIA titulaire.
+	netRecurrentSym := round(netAvantVal - sftNet - fraisExoneresBrut - ponctuelSoumisNet)
+	if netRecurrentSym <= 0 && netPayeAjuste > 0 {
+		netRecurrentSym = round(netPayeAjuste - sftNet)
+	}
+	netFixeMensuel := round(netRecurrentSym - isrResultatsNet)
+	if netFixeMensuel < 0 {
+		netFixeMensuel = 0
 	}
 
 	if tBrut == 0 && noteAlerte == "" {
@@ -396,9 +440,12 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		TraitementBrut:          tBrut,
 		IsrFixe:                 isrFixe,
 		IsrResultats:            isrResults,
+		IsrResultatsNet:         isrResultatsNet,
 		Sft:                     sft,
-		Primes:                  round(totalPrimesBrut - isrFixe - isrResults),
-		PrimesPonctuelles:       round(totalPonctuelPrimesBrut),
+		Primes:                  round(totalPrimesSoumisesBrut - isrFixe - isrResults + fraisExoneresBrut),
+		FraisExoneres:           round(fraisExoneresBrut),
+		PrimesPonctuelles:       round(totalPonctuelSoumisBrut),
+		PrimesPonctuellesNet:    round(ponctuelSoumisNet),
 		BrutTotal:               brutTotal,
 		NetAvantImpot:           netAvantVal,
 		NetSocial:               netSocialVal,
@@ -407,13 +454,16 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		Ipc:                     ipc,
 		PointIndice:             pointIndice,
 		SmicNet:                 smic,
-		NetRecurrent:            netRecurrentVal,
+		NetRecurrent:            netRecurrentSym,
+		NetRecurrentSymetrique:  netRecurrentSym,
+		NetFixeMensuel:          netFixeMensuel,
 		NoteCorrection:          noteCorrection,
 		NoteAlerte:              noteAlerte,
-		SimulatedNetQSE:         round(resQSE.NetAPayer),
+		SimulatedNetQSE:         round(resQSE.NetAPayer + fraisExoneresBrut),
 		SimulatedNetTE:          round(resTE.NetAPayer),
+		SimulatedNetTEFixe:      round(resTEFixe.NetAPayer),
 		SimulatedBrutBaseTE:     round(tibTE),
-		SimulatedIndemnitaireTE: round(baseIfseTE + complTE + ciaTE),
+		SimulatedIndemnitaireTE: round(primesTE),
 		SimulatedIfseTE:         round(baseIfseTE),
 		SimulatedComplTE:        round(complTE),
 		SimulatedCiaTE:          round(ciaTE),

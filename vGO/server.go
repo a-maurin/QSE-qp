@@ -49,8 +49,9 @@ var (
 	currentConfig    AppConfig
 	configMu         sync.RWMutex
 	globalCache      *AppCache
-	pdftotextPath    string
-	activePdfDir     string
+	pdftotextPath     string
+	activePdfDir      string
+	outputDirOverride string
 )
 
 func deepCopyData(src []*DashboardData) []*DashboardData {
@@ -179,9 +180,10 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 	ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
 	ciaMensuel := ciaAnnuel / 12.0
 
-	// 1. Recalculer TE sur toute la période pour cohérence de la courbe comparative
+	// 1. Recalculer TE sur toute la période réelle (jamais de contamination par SIM_INDICE)
 	for _, d := range allData {
 		if d.TraitementBrut > 0 && d.PointIndice > 0 {
+			annee := extractYear(d.Date)
 			inmQSE := int(math.Round(d.TraitementBrut / d.PointIndice))
 			cible, ok := lookupTEConfig(gradeTarget, inmQSE)
 			var tibTE, baseIfseTE, complTE float64
@@ -208,14 +210,17 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 				baseIfseTE = 1122.96
 			}
 
-			primesTE := baseIfseTE + complTE + ciaMensuel
+			primesTEFixe := baseIfseTE + complTE
+			primesTE := primesTEFixe + ciaMensuel
 			sftTE := 0.0
 			if !config.ExclureSft {
 				sftTE = d.Sft
 			}
-			resTE := CalculerNetTE(tibTE, primesTE, sftTE, 0.0)
+			resTE := CalculerNetTEParAnnee(annee, tibTE, primesTE, sftTE, 0.0)
+			resTEFixe := CalculerNetTEParAnnee(annee, tibTE, primesTEFixe, sftTE, 0.0)
 
 			d.SimulatedNetTE = round(resTE.NetAPayer)
+			d.SimulatedNetTEFixe = round(resTEFixe.NetAPayer)
 			d.SimulatedBrutBaseTE = round(tibTE)
 			d.SimulatedIndemnitaireTE = round(primesTE)
 			d.SimulatedIfseTE = round(baseIfseTE)
@@ -224,70 +229,113 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 		}
 	}
 
-	// 2. Application des simulations QSE sur le dernier mois
-	last := allData[len(allData)-1]
-	oldNetPaye := last.NetPaye
+	return allData
+}
+
+// computeSimulationProspective isole strictement les overrides de simulation (SIM_INDICE, SIM_SFT, SIM_ISR, SIM_TAUX_PAS)
+// dans une structure dédiée sans jamais altérer la série réelle consolidée.
+func computeSimulationProspective(realData []*DashboardData, config AppConfig, overrides SimulationOverrides) *SimulationProspective {
+	hasOverride := (overrides.Indice != nil && *overrides.Indice > 0) ||
+		overrides.Sft != nil ||
+		overrides.Isr != nil ||
+		overrides.TauxPas != nil
+
+	if len(realData) == 0 || !hasOverride {
+		return &SimulationProspective{Active: false, Overrides: overrides}
+	}
+
+	lastReelCopy := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
+	projete := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
+
+	gradeTarget := config.TeGradeCible
+	if gradeTarget == "" || gradeTarget == "TE" {
+		gradeTarget = "B1"
+	}
+	ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
+	ciaMensuel := ciaAnnuel / 12.0
+	annee := extractYear(projete.Date)
+	bareme := GetBaremeSocial(annee)
+
+	inmReel := 0
+	if lastReelCopy.PointIndice > 0 {
+		inmReel = int(math.Round(lastReelCopy.TraitementBrut / lastReelCopy.PointIndice))
+	}
+	echelonTEReel := 0
+	if cReel, ok := lookupTEConfig(gradeTarget, inmReel); ok {
+		echelonTEReel = cReel.Echelon
+	}
+
+	oldNetPaye := projete.NetPaye
 	oldSftNet := 0.0
 	if config.ExclureSft {
-		oldSftNet = last.Sft * (1.0 - (TauxCSGDeductible+TauxCSGNonDeductible+TauxCRDS)*AbattementFraisPro)
+		oldSftNet = projete.Sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 	}
 
-	oldTIB := last.TraitementBrut
-	oldPrimes := last.IsrFixe + last.IsrResultats + last.Primes
-	oldSFT := last.Sft
+	oldTIB := projete.TraitementBrut
+	oldPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres
+	oldSFT := projete.Sft
 
 	if overrides.Indice != nil && *overrides.Indice > 0 {
-		last.TraitementBrut = *overrides.Indice * last.PointIndice
+		projete.TraitementBrut = round(*overrides.Indice * projete.PointIndice)
 	}
 	if overrides.Sft != nil {
-		last.Sft = *overrides.Sft
+		projete.Sft = *overrides.Sft
 	}
 	if overrides.Isr != nil {
-		last.IsrFixe = *overrides.Isr
+		projete.IsrFixe = *overrides.Isr
 	}
 
-	newTotalPrimes := last.IsrFixe + last.IsrResultats + last.Primes
-	last.BrutTotal = round(last.TraitementBrut + last.Sft + newTotalPrimes)
+	newPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres
+	projete.BrutTotal = round(projete.TraitementBrut + projete.Sft + newPrimesSoumises + projete.FraisExoneres)
 
-	oldResQSE := CalculerNetQSE(oldTIB, oldPrimes, oldSFT)
-	newResQSE := CalculerNetQSE(last.TraitementBrut, newTotalPrimes, last.Sft)
+	oldResQSE := CalculerNetQSEParAnnee(annee, oldTIB, oldPrimesSoumises, oldSFT)
+	newResQSE := CalculerNetQSEParAnnee(annee, projete.TraitementBrut, newPrimesSoumises, projete.Sft)
 	deltaNet := newResQSE.NetAPayer - oldResQSE.NetAPayer
 
-	oldNetAvantImpot := last.NetAvantImpot
+	oldNetAvantImpot := projete.NetAvantImpot
 	baseNetAvant := oldNetAvantImpot
 	if baseNetAvant <= 0 {
 		baseNetAvant = oldNetPaye
 	}
-	last.NetAvantImpot = baseNetAvant + deltaNet
-	if last.NetSocial > 0 {
-		last.NetSocial = last.NetSocial + deltaNet
+	projete.NetAvantImpot = baseNetAvant + deltaNet
+	if projete.NetSocial > 0 {
+		projete.NetSocial = projete.NetSocial + deltaNet
 	} else {
-		last.NetSocial = last.NetAvantImpot
+		projete.NetSocial = projete.NetAvantImpot
 	}
-	last.SimulatedNetQSE = round(newResQSE.NetAPayer)
+	projete.SimulatedNetQSE = round(newResQSE.NetAPayer + projete.FraisExoneres)
 
 	if overrides.TauxPas != nil {
-		last.ImpotSource = last.NetAvantImpot * (*overrides.TauxPas / 100.0)
+		projete.ImpotSource = projete.NetAvantImpot * (*overrides.TauxPas / 100.0)
 	} else if oldNetAvantImpot > 0 {
-		taux := last.ImpotSource / oldNetAvantImpot
-		last.ImpotSource = last.NetAvantImpot * taux
+		taux := projete.ImpotSource / oldNetAvantImpot
+		projete.ImpotSource = projete.NetAvantImpot * taux
 	}
 
-	last.NetPaye = last.NetAvantImpot - last.ImpotSource
+	projete.NetPaye = projete.NetAvantImpot - projete.ImpotSource
 
 	newSftNet := 0.0
 	if config.ExclureSft {
-		newSftNet = last.Sft * (1.0 - (TauxCSGDeductible+TauxCSGNonDeductible+TauxCRDS)*AbattementFraisPro)
+		newSftNet = projete.Sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 	}
 
-	last.NetRecurrent = last.NetRecurrent + (last.NetPaye - oldNetPaye) - (newSftNet - oldSftNet)
+	baseRec := projete.NetRecurrentSymetrique
+	if baseRec <= 0 {
+		baseRec = projete.NetRecurrent
+	}
+	projete.NetRecurrentSymetrique = round(baseRec + deltaNet - (newSftNet - oldSftNet))
+	projete.NetRecurrent = projete.NetRecurrentSymetrique
+	projete.NetFixeMensuel = round(projete.NetFixeMensuel + deltaNet - (newSftNet - oldSftNet))
 
-	// Recalcul TE du dernier mois avec nouvel indice simulé
-	inmQSE := int(math.Round(last.TraitementBrut / last.PointIndice))
-	cible, ok := lookupTEConfig(gradeTarget, inmQSE)
+	inmSimule := 0
+	if projete.PointIndice > 0 {
+		inmSimule = int(math.Round(projete.TraitementBrut / projete.PointIndice))
+	}
+	echelonTESimule := 0
 	var tibTE, baseIfseTE, complTE float64
-	if ok {
-		tibTE = float64(cible.InmTE) * last.PointIndice
+	if cible, ok := lookupTEConfig(gradeTarget, inmSimule); ok {
+		echelonTESimule = cible.Echelon
+		tibTE = float64(cible.InmTE) * projete.PointIndice
 		switch config.TeGroupeCible {
 		case 1:
 			baseIfseTE = cible.IfseG1
@@ -305,40 +353,92 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 			complTE = 0.0
 		}
 	} else {
-		tibTE = last.TraitementBrut
+		tibTE = projete.TraitementBrut
 		baseIfseTE = 1122.96
 	}
 
-	primesTE := baseIfseTE + complTE + ciaMensuel
+	primesTEFixe := baseIfseTE + complTE
+	primesTE := primesTEFixe + ciaMensuel
 	sftTE := 0.0
 	if !config.ExclureSft {
-		sftTE = last.Sft
+		sftTE = projete.Sft
 	}
-	resTE := CalculerNetTE(tibTE, primesTE, sftTE, 0.0)
+	resTE := CalculerNetTEParAnnee(annee, tibTE, primesTE, sftTE, 0.0)
+	resTEFixe := CalculerNetTEParAnnee(annee, tibTE, primesTEFixe, sftTE, 0.0)
 
-	last.SimulatedNetTE = round(resTE.NetAPayer)
-	last.SimulatedBrutBaseTE = round(tibTE)
-	last.SimulatedIndemnitaireTE = round(primesTE)
-	last.SimulatedIfseTE = round(baseIfseTE)
-	last.SimulatedComplTE = round(complTE)
-	last.SimulatedCiaTE = round(ciaMensuel)
+	projete.SimulatedNetTE = round(resTE.NetAPayer)
+	projete.SimulatedNetTEFixe = round(resTEFixe.NetAPayer)
+	projete.SimulatedBrutBaseTE = round(tibTE)
+	projete.SimulatedIndemnitaireTE = round(primesTE)
+	projete.SimulatedIfseTE = round(baseIfseTE)
+	projete.SimulatedComplTE = round(complTE)
+	projete.SimulatedCiaTE = round(ciaMensuel)
 
-	last.BrutTotal = round(last.BrutTotal)
-	last.NetAvantImpot = round(last.NetAvantImpot)
-	last.NetSocial = round(last.NetSocial)
-	last.ImpotSource = round(last.ImpotSource)
-	last.NetPaye = round(last.NetPaye)
-	last.NetRecurrent = round(last.NetRecurrent)
+	projete.BrutTotal = round(projete.BrutTotal)
+	projete.NetAvantImpot = round(projete.NetAvantImpot)
+	projete.NetSocial = round(projete.NetSocial)
+	projete.ImpotSource = round(projete.ImpotSource)
+	projete.NetPaye = round(projete.NetPaye)
+	projete.NoteCorrection = "Simulation prospective (hors historique réel)."
 
-	if overrides.Indice != nil || overrides.Sft != nil || overrides.Isr != nil || overrides.TauxPas != nil {
-		last.NoteCorrection = "Valeurs simulées (Paramétrage)."
+	brutTEReel := lastReelCopy.SimulatedBrutBaseTE + lastReelCopy.SimulatedIndemnitaireTE + lastReelCopy.Sft
+	brutTEProjete := projete.SimulatedBrutBaseTE + projete.SimulatedIndemnitaireTE + projete.Sft
+
+	return &SimulationProspective{
+		Active:          true,
+		MoisReference:   lastReelCopy.MonthYear,
+		DateReference:   lastReelCopy.Date,
+		InmReel:         inmReel,
+		InmSimule:       inmSimule,
+		EchelonTEReel:   echelonTEReel,
+		EchelonTESimule: echelonTESimule,
+		Overrides:       overrides,
+		MoisReel:        lastReelCopy,
+		MoisProjete:     projete,
+		DeltaBrutQSE:    round(projete.BrutTotal - lastReelCopy.BrutTotal),
+		DeltaNetQSE:     round(projete.NetAvantImpot - lastReelCopy.NetAvantImpot),
+		DeltaBrutTE:     round(brutTEProjete - brutTEReel),
+		DeltaNetTE:      round(projete.SimulatedNetTE - lastReelCopy.SimulatedNetTE),
 	}
+}
 
-	return allData
+func writeConsolidatedDataJSON(allData []*DashboardData) {
+	if len(allData) == 0 {
+		return
+	}
+	jsonBytes, err := json.MarshalIndent(allData, "", "  ")
+	if err != nil {
+		log.Printf("Erreur sérialisation data.json: %v", err)
+		return
+	}
+	target := "data.json"
+	if outputDirOverride != "" {
+		target = filepath.Join(outputDirOverride, "data.json")
+	} else if _, err := os.Stat("../fichiers_sources"); err == nil {
+		target = "../data.json"
+	} else if _, err := os.Stat("../data.json"); err == nil {
+		target = "../data.json"
+	}
+	if err := os.WriteFile(target, jsonBytes, 0644); err != nil {
+		log.Printf("Erreur écriture %s: %v", target, err)
+	} else {
+		log.Printf("Source unique de vérité synchronisée : %s (%d bulletins)", target, len(allData))
+	}
+}
+
+func writeDashboardHTML(htmlContent string) {
+	if outputDirOverride != "" {
+		_ = os.WriteFile(filepath.Join(outputDirOverride, "index.html"), []byte(htmlContent), 0644)
+		return
+	}
+	_ = os.WriteFile("../index.html", []byte(htmlContent), 0644)
+	_ = os.WriteFile("index.html", []byte(htmlContent), 0644)
 }
 
 func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	allData := recalculateAllData(cachedRawData, config, overrides)
+	simProsp := computeSimulationProspective(allData, config, overrides)
+	depassement := CalculerJourDepassement(allData)
 
 	jsonData, err := json.MarshalIndent(allData, "", "  ")
 	if err != nil {
@@ -356,6 +456,9 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	grilleJsonData, _ := json.Marshal(grilleTE)
 	grilleJsonStr := string(grilleJsonData)
 
+	simProspJsonData, _ := json.Marshal(simProsp)
+	depassementJsonData, _ := json.Marshal(depassement)
+
 	readmePath := "../README.md"
 	if _, err := os.Stat(readmePath); os.IsNotExist(err) {
 		readmePath = "README.md"
@@ -372,6 +475,8 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 
 	updatedHtml := strings.Replace(cleanTemplate, "{{RAW_DATA}}", "\n    "+newJsonStr, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{GRILLE_TE_JSON}}", grilleJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{SIMULATION_PROSPECTIVE_JSON}}", string(simProspJsonData), 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{JOUR_DEPASSEMENT_JSON}}", string(depassementJsonData), 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{README_CONTENT}}", readmeContent, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{TE_GRADE_CIBLE}}", config.TeGradeCible, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{TE_GROUPE_CIBLE}}", strconv.Itoa(config.TeGroupeCible), 1)
@@ -526,12 +631,13 @@ func main() {
 	cachedRawData = loadAllPDFs(activePdfDir, currentConfig)
 
 	configMu.RLock()
+	consolidatedData := recalculateAllData(cachedRawData, currentConfig, currentOverrides)
 	initialHTML := generateHTML(currentConfig, currentOverrides)
 	configMu.RUnlock()
 
-	_ = os.WriteFile("../index.html", []byte(initialHTML), 0644)
-	_ = os.WriteFile("index.html", []byte(initialHTML), 0644)
-	log.Printf("✅ Fichiers index.html mis à jour.")
+	writeConsolidatedDataJSON(consolidatedData)
+	writeDashboardHTML(initialHTML)
+	log.Printf("✅ Fichiers data.json et index.html mis à jour.")
 
 	for _, a := range os.Args[1:] {
 		if a == "--batch" || a == "--no-server" {
@@ -579,11 +685,17 @@ func setupRouter() *http.ServeMux {
 		configMu.RLock()
 		defer configMu.RUnlock()
 
+		realData := recalculateAllData(cachedRawData, currentConfig, currentOverrides)
+		simProsp := computeSimulationProspective(realData, currentConfig, currentOverrides)
+		depassement := CalculerJourDepassement(realData)
+
 		data := map[string]interface{}{
-			"config":    currentConfig,
-			"overrides": currentOverrides,
-			"rawData":   cachedRawData,
-			"grilleTE":  grilleTE,
+			"config":                 currentConfig,
+			"overrides":              currentOverrides,
+			"rawData":                realData,
+			"simulation_prospective": simProsp,
+			"jour_depassement":       depassement,
+			"grilleTE":               grilleTE,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(data)
@@ -752,9 +864,10 @@ func setupRouter() *http.ServeMux {
 		_ = saveConfig(cfg)
 		currentConfig = cfg
 
+		syncData := recalculateAllData(cachedRawData, cfg, currentOverrides)
 		syncHTML := generateHTML(cfg, currentOverrides)
-		_ = os.WriteFile("../index.html", []byte(syncHTML), 0644)
-		_ = os.WriteFile("index.html", []byte(syncHTML), 0644)
+		writeConsolidatedDataJSON(syncData)
+		writeDashboardHTML(syncHTML)
 
 		configMu.Unlock()
 		logAudit("Mise à jour des paramètres Salarié & Réforme QSE")
@@ -793,8 +906,7 @@ func setupRouter() *http.ServeMux {
 		cachedRawData = loadAllPDFs(activePdfDir, cfg)
 
 		syncHTML := generateHTML(cfg, ovr)
-		_ = os.WriteFile("../index.html", []byte(syncHTML), 0644)
-		_ = os.WriteFile("index.html", []byte(syncHTML), 0644)
+		writeDashboardHTML(syncHTML)
 		configMu.Unlock()
 
 		log.Printf("Rechargement des bulletins : %d nouveau(x) importé(s), %d total.", imported, len(cachedRawData))

@@ -36,7 +36,76 @@ const (
 	TauxIrcantecTrB       = 0.0706
 	TauxPensionCivile     = 0.1110
 	TauxRAFP              = 0.0500
+	DernierMillesime      = 2026
 )
+
+// BaremesSociaux historise les taux de cotisations salariales par millésime.
+// Aucune cotisation salariale maladie n'existe dans le régime général depuis 2018.
+var BaremesSociaux = map[int]BaremeSocial{
+	2024: {
+		Annee:                 2024,
+		PMSS:                  3864.00,
+		AbattementFraisPro:    0.9825,
+		TauxCSGDeductible:     0.0680,
+		TauxCSGNonDeductible:  0.0240,
+		TauxCRDS:              0.0050,
+		TauxUrssafPlafonnee:   0.0690,
+		TauxUrssafDeplafonnee: 0.0040,
+		TauxIrcantecTrA:       0.0280,
+		TauxIrcantecTrB:       0.0706,
+		TauxPensionCivile:     0.1110,
+		TauxRAFP:              0.0500,
+	},
+	2025: {
+		Annee:                 2025,
+		PMSS:                  3925.00,
+		AbattementFraisPro:    0.9825,
+		TauxCSGDeductible:     0.0680,
+		TauxCSGNonDeductible:  0.0240,
+		TauxCRDS:              0.0050,
+		TauxUrssafPlafonnee:   0.0690,
+		TauxUrssafDeplafonnee: 0.0040,
+		TauxIrcantecTrA:       0.0280,
+		TauxIrcantecTrB:       0.0706,
+		TauxPensionCivile:     0.1110,
+		TauxRAFP:              0.0500,
+	},
+	2026: {
+		Annee:                 2026,
+		PMSS:                  4005.00,
+		AbattementFraisPro:    0.9825,
+		TauxCSGDeductible:     0.0680,
+		TauxCSGNonDeductible:  0.0240,
+		TauxCRDS:              0.0050,
+		TauxUrssafPlafonnee:   0.0690,
+		TauxUrssafDeplafonnee: 0.0040,
+		TauxIrcantecTrA:       0.0284,
+		TauxIrcantecTrB:       0.0706,
+		TauxPensionCivile:     0.1110,
+		TauxRAFP:              0.0500,
+	},
+}
+
+// GetBaremeSocial retourne le barème du millésime demandé, ou par défaut
+// le plus proche disponible (2024 pour les années antérieures, dernier millésime connu au-delà).
+func GetBaremeSocial(annee int) BaremeSocial {
+	if b, ok := BaremesSociaux[annee]; ok {
+		return b
+	}
+	if annee > 0 && annee < 2024 {
+		return BaremesSociaux[2024]
+	}
+	return BaremesSociaux[DernierMillesime]
+}
+
+func extractYear(dateKey string) int {
+	if len(dateKey) >= 4 {
+		if y, err := strconv.Atoi(dateKey[:4]); err == nil && y >= 2000 && y <= 2100 {
+			return y
+		}
+	}
+	return DernierMillesime
+}
 
 var ReformeBaremes = map[string]ReformeBaremeItem{
 	"A+2": {SocleOfb: 5170.0, SoclePnx: 5300.0, PartVariable: 3700.0, PrimeRisque: 0.0},
@@ -71,40 +140,50 @@ func parseFloatSafe(val *float64) float64 {
 
 func ptr(f float64) *float64 { return &f }
 
-func CalculerNetQSE(tib, primes, sft float64) ResultatCalcul {
+func CalculerNetQSEParAnnee(annee int, tib, primes, sft float64) ResultatCalcul {
+	b := GetBaremeSocial(annee)
 	brutHorsSFT := tib + primes
 	brutGlobal := brutHorsSFT + sft
-	assietteCSG := brutGlobal * AbattementFraisPro
-	partPlafonnee := math.Min(brutHorsSFT, PMSS)
-	partTrancheB := math.Max(0, brutHorsSFT-PMSS)
+	assietteCSG := brutGlobal * b.AbattementFraisPro
+	partPlafonnee := math.Min(brutHorsSFT, b.PMSS)
+	partTrancheB := math.Max(0, brutHorsSFT-b.PMSS)
 
-	csgD := assietteCSG * TauxCSGDeductible
-	csgND := assietteCSG * TauxCSGNonDeductible
-	crds := assietteCSG * TauxCRDS
-	urssafPlaf := partPlafonnee * TauxUrssafPlafonnee
-	urssafDeplaf := brutHorsSFT * TauxUrssafDeplafonnee
-	ircantecA := partPlafonnee * TauxIrcantecTrA
-	ircantecB := partTrancheB * TauxIrcantecTrB
+	csgD := assietteCSG * b.TauxCSGDeductible
+	csgND := assietteCSG * b.TauxCSGNonDeductible
+	crds := assietteCSG * b.TauxCRDS
+	urssafPlaf := partPlafonnee * b.TauxUrssafPlafonnee
+	urssafDeplaf := brutHorsSFT * b.TauxUrssafDeplafonnee
+	ircantecA := partPlafonnee * b.TauxIrcantecTrA
+	ircantecB := partTrancheB * b.TauxIrcantecTrB
 
 	totalRetenues := csgD + csgND + crds + urssafPlaf + urssafDeplaf + ircantecA + ircantecB
 	return ResultatCalcul{BrutGlobal: brutGlobal, TotalRetenues: totalRetenues, NetAPayer: brutGlobal - totalRetenues}
 }
 
-func CalculerNetTE(tib, primes, sft, nbi float64) ResultatCalcul {
+func CalculerNetQSE(tib, primes, sft float64) ResultatCalcul {
+	return CalculerNetQSEParAnnee(DernierMillesime, tib, primes, sft)
+}
+
+func CalculerNetTEParAnnee(annee int, tib, primes, sft, nbi float64) ResultatCalcul {
+	b := GetBaremeSocial(annee)
 	brutGlobal := tib + primes + sft + nbi
-	assietteCSG := brutGlobal * AbattementFraisPro
+	assietteCSG := brutGlobal * b.AbattementFraisPro
 	assiettePension := tib + nbi
 	plafondRAFP := tib * 0.20
 	assietteRAFP := math.Min(primes, plafondRAFP)
 
-	csgD := assietteCSG * TauxCSGDeductible
-	csgND := assietteCSG * TauxCSGNonDeductible
-	crds := assietteCSG * TauxCRDS
-	pensionCivile := assiettePension * TauxPensionCivile
-	rafp := assietteRAFP * TauxRAFP
+	csgD := assietteCSG * b.TauxCSGDeductible
+	csgND := assietteCSG * b.TauxCSGNonDeductible
+	crds := assietteCSG * b.TauxCRDS
+	pensionCivile := assiettePension * b.TauxPensionCivile
+	rafp := assietteRAFP * b.TauxRAFP
 
 	totalRetenues := csgD + csgND + crds + pensionCivile + rafp
 	return ResultatCalcul{BrutGlobal: brutGlobal, TotalRetenues: totalRetenues, NetAPayer: brutGlobal - totalRetenues}
+}
+
+func CalculerNetTE(tib, primes, sft, nbi float64) ResultatCalcul {
+	return CalculerNetTEParAnnee(DernierMillesime, tib, primes, sft, nbi)
 }
 
 func lookupTEConfig(gradeTarget string, inmQSE int) (TEConfig, bool) {

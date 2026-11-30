@@ -86,15 +86,15 @@ Une fois l'installation effectuée, la mise à jour prend quelques secondes :
 
 ## Moteur de calcul et règles de paie
 
-Les calculs s'appuient sur les barèmes statutaires et les taux de cotisations applicables au 1er janvier 2026.
+Les calculs s'appuient sur une historisation annuelle des barèmes statutaires et des taux de cotisations (millésimes 2024 à 2026) afin d'appliquer à chaque bulletin le régime social en vigueur à sa date d'émission. Le moteur intègre également le calcul natif du « Jour du dépassement salarial » face au comparateur titulaire TE.
 
 ### Régime contractuel QSE
 
 - Traitement indiciaire brut (TIB) : produit de l'indice majoré par la valeur unitaire du point d'indice de la fonction publique.
 - Brut global : somme du traitement indiciaire brut et des primes ou indemnités.
 - CSG et CRDS : prélèvement de 9,70 % (dont 6,80 % de CSG déductible, 2,40 % de CSG non déductible et 0,50 % de CRDS) assis sur 98,25 % du brut global au titre de l'abattement pour frais professionnels.
-- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (PMSS), majorée de 0,40 % sur l'intégralité du traitement brut.
-- Retraite complémentaire IRCANTEC : prélèvement de 2,84 % sur la tranche A (assiette inférieure ou égale au PMSS) et de 7,06 % sur la tranche B (assiette excédant le PMSS).
+- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (PMSS annuel), majorée de 0,40 % sur l'intégralité du traitement brut.
+- Retraite complémentaire IRCANTEC : prélèvement historisé sur la tranche A (2,80 % jusqu'en 2025, 2,84 % à compter du 1er janvier 2026 sur l'assiette inférieure ou égale au PMSS) et de 7,06 % sur la tranche B (assiette excédant le PMSS).
 
 ### Simulation titulaire TE
 
@@ -109,6 +109,7 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 - Correction de l'inflation : rapprochement de chaque période de paie avec la série chronologique de l'indice des prix à la consommation (IPC hors tabac, ensemble des ménages) publiée par l'INSEE, permettant la conversion des montants nominaux en euros constants.
 - Lissage sur 12 mois : afin de neutraliser la distorsion introduite par les versements indemnitaires non récurrents ou les régularisations de fin d'année, l'indicateur d'évolution du salaire net compare la moyenne glissante des 12 derniers mois à celle des 12 premiers mois observés.
+- Jour du dépassement salarial : calcul natif en jours calendaires et en jours ouvrés (hors week-ends et jours fériés légaux français) de la date à partir de laquelle l'agent contractuel QSE perçoit une rémunération cumulée inférieure à celle d'un titulaire TE à indice équivalent, sur la dernière année civile complète et sur les 12 derniers mois glissants réels (strictement isolés de la simulation prospective).
 
 ## Paramétrage et diagnostic
 
@@ -125,7 +126,8 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 ### Organisation du code source dans le répertoire vGO
 
-- `payroll.go` : fonctions de calcul des cotisations salariales QSE, simulation indiciaire du corps TE et application des barèmes d'avancement.
+- `payroll.go` : fonctions de calcul des cotisations salariales QSE (barèmes sociaux historisés), simulation indiciaire du corps TE et application des barèmes d'avancement.
+- `depassement.go` : calcul natif du « Jour du dépassement salarial » (jours fériés légaux français, jours ouvrés, dates calendaires et ouvrées sur l'année civile complète et les 12 mois glissants réels).
 - `pdf.go` : extraction de texte à partir des fichiers PDF, détection des rubriques de paie et normalisation des périodes.
 - `server.go` : serveur HTTP local, routage des requêtes de l'interface et intégration des données dans `template.html`.
 - `config.go` : lecture et écriture des paramètres du fichier `config.txt`.

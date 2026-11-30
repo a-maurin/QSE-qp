@@ -251,17 +251,186 @@ func TestRecalculateAllData(t *testing.T) {
 		t.Errorf("SimulatedNetTE mois 1 doit être positif, obtenu %f", res[0].SimulatedNetTE)
 	}
 
-	// Le dernier mois doit avoir le nouvel indice simulé (450 * 4.92278 = 2215.25)
-	expectedTIB := 450.0 * 4.92278
-	if math.Abs(res[1].TraitementBrut-expectedTIB) > 0.01 {
-		t.Errorf("Dernier mois TIB attendu %f, obtenu %f", expectedTIB, res[1].TraitementBrut)
+	// Le dernier mois réel NE DOIT PAS être contaminé par SIM_INDICE=450
+	if math.Abs(res[1].TraitementBrut-1974.03) > 0.01 {
+		t.Errorf("Dernier mois réel contaminé par SIM_INDICE : attendu 1974.03, obtenu %f", res[1].TraitementBrut)
+	}
+
+	// La projection doit être strictement isolée dans computeSimulationProspective
+	sim := computeSimulationProspective(res, cfg, overrides)
+	if !sim.Active || sim.MoisProjete == nil {
+		t.Fatalf("SimulationProspective devrait être active")
+	}
+	expectedTIB := round(450.0 * 4.92278)
+	if math.Abs(sim.MoisProjete.TraitementBrut-expectedTIB) > 0.01 {
+		t.Errorf("MoisProjete TIB attendu %f, obtenu %f", expectedTIB, sim.MoisProjete.TraitementBrut)
+	}
+	if sim.InmSimule != 450 {
+		t.Errorf("InmSimule attendu 450, obtenu %d", sim.InmSimule)
+	}
+}
+
+func TestCalculerNetQSEParAnnee(t *testing.T) {
+	// Assiette mensuelle 2025/2026 constatée sur bulletins : TIB 2028.18, ISR fixe 456.67, SFT 77.71
+	tib, primes, sft := 2028.18, 456.67, 77.71
+
+	b2025 := GetBaremeSocial(2025)
+	if b2025.TauxIrcantecTrA != 0.0280 || b2025.PMSS != 3925.00 {
+		t.Fatalf("Barème 2025 inattendu : IRCANTEC=%.4f PMSS=%.2f", b2025.TauxIrcantecTrA, b2025.PMSS)
+	}
+	b2026 := GetBaremeSocial(2026)
+	if b2026.TauxIrcantecTrA != 0.0284 || b2026.PMSS != 4005.00 {
+		t.Fatalf("Barème 2026 inattendu : IRCANTEC=%.4f PMSS=%.2f", b2026.TauxIrcantecTrA, b2026.PMSS)
+	}
+
+	res2025 := CalculerNetQSEParAnnee(2025, tib, primes, sft)
+	res2026 := CalculerNetQSEParAnnee(2026, tib, primes, sft)
+
+	// Différence attendue : (2028.18 + 456.67) * (0.0284 - 0.0280) = 2484.85 * 0.0004 = 0.99394 €
+	diff := res2025.NetAPayer - res2026.NetAPayer
+	if math.Abs(diff-0.99394) > 0.01 {
+		t.Errorf("Écart 2025 vs 2026 attendu ~0.99 €, obtenu %.4f € (net2025=%.2f, net2026=%.2f)", diff, res2025.NetAPayer, res2026.NetAPayer)
+	}
+
+	// Fallback sur un millésime futur inconnu -> dernier millésime connu (2026)
+	resFutur := CalculerNetQSEParAnnee(2030, tib, primes, sft)
+	if math.Abs(resFutur.NetAPayer-res2026.NetAPayer) > 0.001 {
+		t.Errorf("Fallback futur doit utiliser 2026 : attendu %.2f, obtenu %.2f", res2026.NetAPayer, resFutur.NetAPayer)
+	}
+}
+
+func TestNetRecurrentSymetriqueEtFixe(t *testing.T) {
+	_ = loadGrilleTE()
+	cfg := AppConfig{
+		TeGradeCible:     "B1",
+		TeGroupeCible:    3,
+		TeComplement:     "NONE",
+		TeCiaMode:        "BAREME",
+		TeCiaNiveauPoste: "D",
+		TeCiaNiveauPerf:  3,
+		Primes: []PrimeConfig{
+			{Code: "202468", Name: "ISR Part Fixe", NetRate: 0.8144, Exceptional: false},
+			{Code: "202470", Name: "ISR Part Variable", NetRate: 0.8144, Exceptional: true},
+		},
+	}
+
+	tmpDir := t.TempDir()
+	cache := &AppCache{Files: map[string]PDFCacheEntry{}}
+
+	// Bulletin 1 : janvier 2025 avec forfait télétravail 14.40 € (exonéré 1:1)
+	fJan := filepath.Join(tmpDir, "2025_01_BP_janvier.pdf")
+	_ = os.WriteFile(fJan, []byte("dummy"), 0644)
+	infoJan, _ := os.Stat(fJan)
+	cache.Files[filepath.Base(fJan)] = PDFCacheEntry{
+		Size:    infoJan.Size(),
+		ModTime: infoJan.ModTime(),
+		Text: `
+101000 TRAITEMENT BRUT 2 028,18
+104000 SUPP FAMILIAL TRAITEMENT 77,71
+200042 FORFAIT TELETRAVAIL 14,40
+202468 I.S.R. PART FIXE 456,67
+011100 NET A PAYER AVANT IMPOT 2 076,10
+011300 MONTANT NET SOCIAL 2 076,10
+558000 IMPOT SUR LE REVENU 50,00
+NET À PAYER 2 026,10
+`,
+	}
+
+	// Bulletin 2 : juin 2025 avec ISR part résultats 400.00 € (321.48 € net réel)
+	fJuin := filepath.Join(tmpDir, "2025_06_BP_juin.pdf")
+	_ = os.WriteFile(fJuin, []byte("dummy"), 0644)
+	infoJuin, _ := os.Stat(fJuin)
+	cache.Files[filepath.Base(fJuin)] = PDFCacheEntry{
+		Size:    infoJuin.Size(),
+		ModTime: infoJuin.ModTime(),
+		Text: `
+101000 TRAITEMENT BRUT 2 028,18
+104000 SUPP FAMILIAL TRAITEMENT 77,71
+202468 I.S.R. PART FIXE 456,67
+202470 I.S.R. PART RESULTATS 400,00
+011100 NET A PAYER AVANT IMPOT 2 383,18
+011300 MONTANT NET SOCIAL 2 383,18
+558000 IMPOT SUR LE REVENU 60,00
+NET À PAYER 2 323,18
+`,
+	}
+
+	// Bulletin 3 : août 2025 avec vacation formation 540.00 € (434.00 € net réel)
+	fAout := filepath.Join(tmpDir, "2025_08_BP_aout.pdf")
+	_ = os.WriteFile(fAout, []byte("dummy"), 0644)
+	infoAout, _ := os.Stat(fAout)
+	cache.Files[filepath.Base(fAout)] = PDFCacheEntry{
+		Size:    infoAout.Size(),
+		ModTime: infoAout.ModTime(),
+		Text: `
+101000 TRAITEMENT BRUT 2 028,18
+104000 SUPP FAMILIAL TRAITEMENT 77,71
+201670 REM. ACT. FORM. RECRUT. 540,00
+202468 I.S.R. PART FIXE 456,67
+011100 NET A PAYER AVANT IMPOT 2 495,70
+011300 MONTANT NET SOCIAL 2 495,70
+558000 IMPOT SUR LE REVENU 60,00
+NET À PAYER 2 435,70
+`,
+	}
+
+	dJan := parsePDF(fJan, cfg, cache, "")
+	if dJan.FraisExoneres != 14.40 || dJan.BrutTotal != 2576.96 {
+		t.Errorf("Janvier 2025 : attendu FraisExoneres=14.40 et BrutTotal=2576.96, obtenu %.2f et %.2f", dJan.FraisExoneres, dJan.BrutTotal)
+	}
+	if math.Abs(dJan.NetRecurrentSymetrique-2061.70) > 0.01 {
+		t.Errorf("Janvier 2025 NetRecurrentSymetrique attendu 2061.70, obtenu %.2f", dJan.NetRecurrentSymetrique)
+	}
+
+	dJuin := parsePDF(fJuin, cfg, cache, "")
+	if math.Abs(dJuin.IsrResultatsNet-321.48) > 0.01 {
+		t.Errorf("Juin 2025 IsrResultatsNet attendu 321.48, obtenu %.2f", dJuin.IsrResultatsNet)
+	}
+	if math.Abs(dJuin.NetRecurrentSymetrique-2383.18) > 0.01 {
+		t.Errorf("Juin 2025 NetRecurrentSymetrique (avec ISR) attendu 2383.18, obtenu %.2f", dJuin.NetRecurrentSymetrique)
+	}
+	if math.Abs(dJuin.NetFixeMensuel-2061.70) > 0.01 {
+		t.Errorf("Juin 2025 NetFixeMensuel (hors ISR) attendu 2061.70, obtenu %.2f", dJuin.NetFixeMensuel)
+	}
+
+	dAout := parsePDF(fAout, cfg, cache, "")
+	if dAout.PrimesPonctuelles != 540.00 || math.Abs(dAout.PrimesPonctuellesNet-434.00) > 0.01 {
+		t.Errorf("Août 2025 vacation : attendu 540.00 brut / 434.00 net, obtenu %.2f / %.2f", dAout.PrimesPonctuelles, dAout.PrimesPonctuellesNet)
+	}
+	if math.Abs(dAout.NetRecurrentSymetrique-2061.70) > 0.01 {
+		t.Errorf("Août 2025 NetRecurrentSymetrique attendu 2061.70, obtenu %.2f", dAout.NetRecurrentSymetrique)
+	}
+}
+
+func TestJourDuDepassement(t *testing.T) {
+	wd2025 := GetWorkingDays(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC))
+	if len(wd2025) != 251 {
+		t.Errorf("Jours ouvrés 2025 attendus 251, obtenus %d", len(wd2025))
+	}
+	wd2026 := GetWorkingDays(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
+	if len(wd2026) != 252 {
+		t.Errorf("Jours ouvrés 2026 attendus 252, obtenus %d", len(wd2026))
+	}
+
+	// Vérification exacte des dates 2025 validées par l'audit
+	indBrut := buildIndicateur("Brut global", 31756.96, 39419.04, 2025, wd2025)
+	if !strings.HasPrefix(indBrut.DateCalendaire, "22 octobre") {
+		t.Errorf("Date calendaire brut 2025 attendue 22 octobre, obtenue %s", indBrut.DateCalendaire)
+	}
+	indNetRec := buildIndicateur("Net récurrent symétrique", 25061.88, 32660.16, 2025, wd2025)
+	if indNetRec.DateOuvree != "8 octobre à 13h44" {
+		t.Errorf("Date ouvrée net récurrent symétrique 2025 attendue '8 octobre à 13h44', obtenue '%s'", indNetRec.DateOuvree)
 	}
 }
 
 func TestHTTPServerEndpoints(t *testing.T) {
-	tempCfg := filepath.Join(t.TempDir(), "config.txt")
-	configPathOverride = tempCfg
-	defer func() { configPathOverride = "" }()
+	tmpDir := t.TempDir()
+	configPathOverride = filepath.Join(tmpDir, "config.txt")
+	outputDirOverride = tmpDir
+	defer func() {
+		configPathOverride = ""
+		outputDirOverride = ""
+	}()
 
 	_ = loadGrilleTE()
 	mux := setupRouter()

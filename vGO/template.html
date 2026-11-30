@@ -315,8 +315,8 @@
         }
 
         @media (min-width: 1200px) {
-            #card-reforme-qse {
-                grid-column: span 2;
+            .metrics-grid {
+                grid-template-columns: repeat(4, 1fr);
             }
         }
 
@@ -373,6 +373,10 @@
 
         .metric-card.te-gap::before {
             background-color: #ec4899;
+        }
+
+        .metric-card.depassement::before {
+            background-color: #f43f5e;
         }
 
         .metric-label {
@@ -657,6 +661,25 @@
             position: relative;
             height: 450px;
             width: 100%;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .chart-box,
+        .breakdown-wrapper,
+        .donut-column,
+        .donut-canvas-wrap {
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .print-chart-snapshot {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            display: block;
+            margin: 0 auto;
         }
 
         /* Table & Data Section */
@@ -719,9 +742,11 @@
         /* Responsiveness & Grid Layout */
         .dashboard-grid {
             display: grid;
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
             gap: 1.5rem;
             width: 100%;
+            min-width: 0;
+            overflow: hidden;
         }
 
         .line-charts-container {
@@ -735,11 +760,13 @@
             display: flex;
             flex-direction: column;
             gap: 1.5rem;
+            min-width: 0;
+            overflow: hidden;
         }
 
         @media (min-width: 1024px) {
             .dashboard-grid {
-                grid-template-columns: 60% 40%;
+                grid-template-columns: minmax(0, 60%) minmax(0, 40%);
             }
 
             .metrics-grid {
@@ -844,10 +871,12 @@
                 grid-column: 1 / span 2 !important;
                 grid-row: 2 !important;
                 display: grid !important;
-                grid-template-columns: 1fr 1fr !important;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
                 grid-template-rows: 52mm 117mm !important;
                 gap: 5mm !important;
                 height: 174mm !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 box-sizing: border-box !important;
             }
 
@@ -895,9 +924,17 @@
             }
 
             #card-reforme-qse {
-                grid-column: span 2 !important;
                 border: 1px dashed #3b82f6 !important;
                 background: #f0f7ff !important;
+            }
+
+            #card-jour-depassement {
+                border: 1px solid #fda4af !important;
+                background: #fff1f2 !important;
+            }
+
+            #card-jour-depassement .metric-value {
+                font-size: 0.82rem !important;
             }
 
             .kpi-badge {
@@ -991,6 +1028,11 @@
                 padding: 2.5mm !important;
                 box-shadow: none !important;
                 height: 117mm !important;
+                max-height: 117mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 box-sizing: border-box !important;
                 display: flex !important;
                 flex-direction: column !important;
@@ -1010,18 +1052,26 @@
             .breakdown-wrapper > div:last-child {
                 display: flex !important;
                 flex-direction: row !important;
+                flex-wrap: nowrap !important;
                 width: 100% !important;
-                justify-content: space-around !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
+                justify-content: space-between !important;
                 align-items: stretch !important;
                 gap: 2mm !important;
             }
 
-            .breakdown-wrapper > div:last-child > div {
+            .breakdown-wrapper > div:last-child > div,
+            .breakdown-wrapper .donut-column {
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
-                flex: 1 !important;
+                flex: 1 1 0% !important;
                 min-width: 0 !important;
+                max-width: 50% !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
             }
 
             .breakdown-wrapper > div:last-child > div > div:first-child {
@@ -1041,11 +1091,36 @@
                 line-height: 1.15 !important;
             }
 
+            .breakdown-wrapper .donut-canvas-wrap,
             .breakdown-wrapper div[style*="height: 200px"] {
-                height: 76mm !important;
-                max-height: 76mm !important;
+                height: 70mm !important;
+                max-height: 70mm !important;
                 width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 position: relative !important;
+                display: block !important;
+                text-align: center !important;
+                box-sizing: border-box !important;
+            }
+
+            .breakdown-wrapper canvas {
+                width: 100% !important;
+                height: 100% !important;
+                max-width: 100% !important;
+                max-height: 100% !important;
+                display: block !important;
+                margin: 0 auto !important;
+            }
+
+            .breakdown-wrapper img.print-chart-snapshot {
+                max-width: 100% !important;
+                max-height: 100% !important;
+                width: auto !important;
+                height: auto !important;
+                display: inline-block !important;
+                margin: 0 auto !important;
             }
 
             .breakdown-wrapper div {
@@ -1064,6 +1139,11 @@
                 padding: 0 !important;
                 box-shadow: none !important;
                 height: 174mm !important;
+                max-height: 174mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 box-sizing: border-box !important;
             }
 
@@ -1074,6 +1154,11 @@
                 border-radius: 8px !important;
                 padding: 2.5mm 3mm !important;
                 height: 84.5mm !important;
+                max-height: 84.5mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 box-sizing: border-box !important;
             }
 
@@ -1089,14 +1174,32 @@
 
             .chart-wrapper {
                 height: 72mm !important;
+                max-height: 72mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                overflow: hidden !important;
                 position: relative !important;
+                display: block !important;
+                text-align: center !important;
             }
 
             .chart-wrapper canvas {
-                height: 100% !important;
                 width: 100% !important;
-                max-height: 100% !important;
+                height: 100% !important;
                 max-width: 100% !important;
+                max-height: 100% !important;
+                display: block !important;
+                margin: 0 auto !important;
+            }
+
+            .chart-wrapper img.print-chart-snapshot {
+                max-width: 100% !important;
+                max-height: 100% !important;
+                width: auto !important;
+                height: auto !important;
+                display: inline-block !important;
+                margin: 0 auto !important;
             }
 
             .chart-controls-global,
@@ -1107,6 +1210,8 @@
             #exclude-primes-label,
             .read-guide,
             .data-section,
+            #simulation-prospective-panel,
+            #jour-depassement-panel,
             #readme-modal,
             #breakdown-month-select {
                 display: none !important;
@@ -1335,6 +1440,12 @@
                     <div class="metric-subtext">Écart restant vs Titulaire : <span id="val-reforme-gap"
                             style="font-weight:bold;">-0,00 €</span></div>
                 </div>
+                <div class="metric-card depassement" id="card-jour-depassement" style="cursor: help;" title="Jour ouvré à partir duquel un agent QSE travaille gratuitement par rapport à un fonctionnaire titulaire équivalent (base net récurrent symétrique).">
+                    <span class="kpi-badge" id="badge-jour-depassement" style="background: rgba(244, 63, 94, 0.15); color: #f43f5e;">Jour du dépassement</span>
+                    <div class="metric-label">Jour du dépassement</div>
+                    <div class="metric-value down" id="val-jour-depassement">—</div>
+                    <div class="metric-subtext" id="subtext-jour-depassement">Net récurrent symétrique vs TE</div>
+                </div>
             </div>
 
             <!-- Line Charts (Column 2 on print) -->
@@ -1364,31 +1475,58 @@
                     <span id="print-month-name" style="display: none;"></span>
                 </div>
                 <div style="display: flex; gap: 1.5rem; width: 100%; justify-content: space-around; flex-wrap: wrap;">
-                    <div style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
+                    <div class="donut-column" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
                         <div
                             style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-secondary);">
                             Agent Contractuel</div>
                         <div id="breakdown-info"
                             style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center; line-height: 1.4;">
                         </div>
-                        <div style="position: relative; width: 100%; height: 200px;">
+                        <div class="donut-canvas-wrap" style="position: relative; width: 100%; height: 200px;">
                             <canvas id="breakdownChart"></canvas>
                         </div>
                     </div>
-                    <div style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
+                    <div class="donut-column" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
                         <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: #ec4899;">
                             Équivalent Fonctionnaire (TE)</div>
                         <div id="breakdown-te-info"
                             style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center; line-height: 1.4;">
                             Cliquez sur le graphique principal.
                         </div>
-                        <div style="position: relative; width: 100%; height: 200px;">
+                        <div class="donut-canvas-wrap" style="position: relative; width: 100%; height: 200px;">
                             <canvas id="breakdownTeChart"></canvas>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
+        <!-- Bloc dédié Simulation prospective (strictement isolé des données réelles) -->
+        <section id="simulation-prospective-panel" style="display: none; margin-top: 1.5rem; padding: 1.25rem; background: rgba(245, 158, 11, 0.08); border: 1.5px dashed #f59e0b; border-radius: 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.6rem;">
+                    <span class="kpi-badge" style="background: rgba(245, 158, 11, 0.2); color: #f59e0b;">Simulation prospective</span>
+                    <h3 style="margin: 0; font-size: 1rem; color: var(--text-primary);">Projection isolée hors historique réel</h3>
+                </div>
+                <span id="sim-prosp-subtitle" style="font-size: 0.82rem; color: var(--text-secondary);"></span>
+            </div>
+            <div id="sim-prosp-content" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;"></div>
+            <p style="margin: 0.75rem 0 0 0; font-size: 0.78rem; color: var(--text-secondary);">
+                Les séries principales, les cumuls annuels et les 12 derniers mois glissants reflètent exclusivement vos bulletins réels sans altération par SIM_INDICE.
+            </p>
+        </section>
+
+        <!-- Carte synthétique Jour du dépassement salarial -->
+        <section id="jour-depassement-panel" style="display: none; margin-top: 1.5rem; padding: 1.25rem; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: var(--shadow);">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                <div style="display: flex; align-items: center; gap: 0.6rem;">
+                    <span class="kpi-badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899;">Jour du dépassement salarial</span>
+                    <h3 style="margin: 0; font-size: 1rem; color: var(--text-primary);">Date à partir de laquelle l'agent contractuel travaille gratuitement face au titulaire TE</h3>
+                </div>
+                <span id="depassement-meta" style="font-size: 0.8rem; color: var(--text-secondary);">Journée type 7 h (8h30-12h00 et 13h00-16h30), hors jours fériés</span>
+            </div>
+            <div id="jour-depassement-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem;"></div>
+        </section>
 
         <details
             style="margin-top: 1.5rem; padding: 1.25rem; background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 12px; cursor: pointer;">
@@ -1628,9 +1766,11 @@
             "C1":  { socle_ofb: 1375, socle_pnx: 1575, var: 235, risque: 1800, label: "C1 (Agent Administratif / Tech.)", te_grade: "B1" }
         };
 
-        // Embedded JSON data parsed from fiches/
+        // Embedded JSON data parsed from fiches/ (100% bulletins réels, source unique de vérité avec data.json)
         const rawData = [{{ RAW_DATA }}];
         const GRILLE_TE_DATA = {{GRILLE_TE_JSON}} || {};
+        const SIMULATION_PROSPECTIVE = {{SIMULATION_PROSPECTIVE_JSON}} || { active: false };
+        const JOUR_DEPASSEMENT = {{JOUR_DEPASSEMENT_JSON}} || null;
         const originalRawData = JSON.parse(JSON.stringify(rawData));
 
         // Readme data
@@ -1858,7 +1998,7 @@
 
         function getSalary(d) {
             if (excludePrimes) {
-                return d.net_recurrent || d.net_avant_impot;
+                return d.net_recurrent_symetrique || d.net_recurrent || d.net_avant_impot;
             }
             return d.net_paye || d.net_avant_impot;
         }
@@ -1867,9 +2007,13 @@
             if (!d) return 0;
             const sftNet = (d.sft || 0) * (1.0 - 0.097 * 0.9825);
             if (excludePrimes) {
-                let base = d.net_recurrent || d.net_avant_impot || 0;
-                if (CONFIG.EXCLURE_SFT && d.net_recurrent === undefined) {
-                    base -= sftNet;
+                let base = d.net_recurrent_symetrique || d.net_recurrent || d.net_avant_impot || 0;
+                if (CONFIG.EXCLURE_SFT) {
+                    if (d.net_recurrent_symetrique === undefined) {
+                        if (d.net_recurrent === undefined) {
+                            base -= sftNet;
+                        }
+                    }
                 }
                 return base;
             }
@@ -1879,6 +2023,173 @@
             }
             return base;
         }
+
+        function fmtEuroSimple(v) {
+            return Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        }
+
+        function renderSimulationProspective() {
+            const panel = document.getElementById('simulation-prospective-panel');
+            if (!panel) return;
+            if (!SIMULATION_PROSPECTIVE || !SIMULATION_PROSPECTIVE.active) {
+                panel.style.display = 'none';
+                return;
+            }
+            panel.style.display = 'block';
+            const s = SIMULATION_PROSPECTIVE;
+            const sub = document.getElementById('sim-prosp-subtitle');
+            if (sub) {
+                sub.textContent = `Base : ${s.mois_reference} (INM réel ${s.inm_reel} vers simulé ${s.inm_simule} | TE échelon ${s.echelon_te_reel} vers ${s.echelon_te_simule})`;
+            }
+            const cont = document.getElementById('sim-prosp-content');
+            if (!cont || !s.mois_reel || !s.mois_projete) return;
+            const sign = (v) => (v >= 0 ? '+' : '') + fmtEuroSimple(v);
+            const brutTEReel = (s.mois_reel.simulated_brut_base_te || 0) + (s.mois_reel.simulated_indemnitaire_te || 0) + (s.mois_reel.sft || 0);
+            const brutTEProj = (s.mois_projete.simulated_brut_base_te || 0) + (s.mois_projete.simulated_indemnitaire_te || 0) + (s.mois_projete.sft || 0);
+            cont.innerHTML = `
+                <div style="padding: 0.75rem; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">QSE Brut mensuel</div>
+                    <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">${fmtEuroSimple(s.mois_reel.brut_total)} → ${fmtEuroSimple(s.mois_projete.brut_total)}</div>
+                    <div style="font-size: 0.78rem; color: #10b981;">${sign(s.delta_brut_qse)} / mois</div>
+                </div>
+                <div style="padding: 0.75rem; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">QSE Net avant impôt</div>
+                    <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">${fmtEuroSimple(s.mois_reel.net_avant_impot)} → ${fmtEuroSimple(s.mois_projete.net_avant_impot)}</div>
+                    <div style="font-size: 0.78rem; color: #10b981;">${sign(s.delta_net_qse)} / mois</div>
+                </div>
+                <div style="padding: 0.75rem; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">TE Brut équivalent (éch. ${s.echelon_te_reel} → ${s.echelon_te_simule})</div>
+                    <div style="font-size: 1.05rem; font-weight: 700; color: #ec4899;">${fmtEuroSimple(brutTEReel)} → ${fmtEuroSimple(brutTEProj)}</div>
+                    <div style="font-size: 0.78rem; color: var(--text-secondary);">${sign(s.delta_brut_te)} / mois</div>
+                </div>
+                <div style="padding: 0.75rem; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">TE Net équivalent</div>
+                    <div style="font-size: 1.05rem; font-weight: 700; color: #ec4899;">${fmtEuroSimple(s.mois_reel.simulated_net_te)} → ${fmtEuroSimple(s.mois_projete.simulated_net_te)}</div>
+                    <div style="font-size: 0.78rem; color: var(--text-secondary);">${sign(s.delta_net_te)} / mois</div>
+                </div>
+            `;
+        }
+
+        function renderDepassementCard(p) {
+            if (!p) return '';
+            const row = (ind, highlight) => `
+                <tr style="border-bottom: 1px solid var(--border-color); ${highlight ? 'background: rgba(236, 72, 153, 0.06); font-weight: 600;' : ''}">
+                    <td style="padding: 6px 4px;">${ind.libelle}</td>
+                    <td style="padding: 6px 4px; text-align: right;">${fmtEuroSimple(ind.montant_qse)}</td>
+                    <td style="padding: 6px 4px; text-align: right;">${fmtEuroSimple(ind.montant_te)}</td>
+                    <td style="padding: 6px 4px; text-align: right; color: #ef4444;">${ind.ratio_pct.toFixed(2)} %</td>
+                    <td style="padding: 6px 4px; text-align: right;">${ind.date_calendaire}</td>
+                    <td style="padding: 6px 4px; text-align: right; color: #ec4899;">${ind.date_ouvree}</td>
+                </tr>`;
+            const projRows = (p.projections_net_recurrent || []).map(pr => `
+                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; padding: 4px 0; border-top: 1px dashed var(--border-color);">
+                    <span>${pr.libelle}</span>
+                    <span><strong>${pr.date_ouvree}</strong> (+${pr.jours_regagnes_ouvres.toFixed(2)} j ouvrés, écart ${fmtEuroSimple(pr.ecart_residuel)})</span>
+                </div>`).join('');
+            return `
+                <div style="padding: 1rem; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color);">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
+                        <strong style="font-size: 0.95rem; color: var(--text-primary);">${p.titre}</strong>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary);">${p.jours_calendaires} j cal. / ${p.jours_ouvres} j ouvrés</span>
+                    </div>
+                    <div style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 0.6rem;">${p.sous_titre}</div>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem;">
+                            <thead>
+                                <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                                    <th style="text-align: left; padding: 4px;">Indicateur</th>
+                                    <th style="text-align: right; padding: 4px;">QSE</th>
+                                    <th style="text-align: right; padding: 4px;">TE</th>
+                                    <th style="text-align: right; padding: 4px;">Ratio</th>
+                                    <th style="text-align: right; padding: 4px;">Calendaire</th>
+                                    <th style="text-align: right; padding: 4px;">Ouvré</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${row(p.brut_global, false)}
+                                ${row(p.net_reel, false)}
+                                ${row(p.net_recurrent_symetrique, true)}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top: 0.65rem;">
+                        <div style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Projections revalorisation 16 juillet 2026 (base net récurrent symétrique, barème 2026) :</div>
+                        ${projRows}
+                    </div>
+                </div>`;
+        }
+
+        function formatDepassementDateCompact(dateStr) {
+            if (!dateStr) return '—';
+            return dateStr
+                .replace('janvier', 'janv.')
+                .replace('février', 'févr.')
+                .replace('juillet', 'juil.')
+                .replace('septembre', 'sept.')
+                .replace('octobre', 'oct.')
+                .replace('novembre', 'nov.')
+                .replace('décembre', 'déc.');
+        }
+
+        function renderJourDepassementKPI() {
+            const card = document.getElementById('card-jour-depassement');
+            const badge = document.getElementById('badge-jour-depassement');
+            const valEl = document.getElementById('val-jour-depassement');
+            const subEl = document.getElementById('subtext-jour-depassement');
+            if (!card || !valEl || !subEl) return;
+
+            let periode = null;
+            let isAnneeCivile = false;
+            if (JOUR_DEPASSEMENT) {
+                if (JOUR_DEPASSEMENT.annee_civile) {
+                    periode = JOUR_DEPASSEMENT.annee_civile;
+                    isAnneeCivile = true;
+                } else if (JOUR_DEPASSEMENT.douze_mois_glissants) {
+                    periode = JOUR_DEPASSEMENT.douze_mois_glissants;
+                }
+            }
+
+            if (!periode || !periode.net_recurrent_symetrique) {
+                if (badge) badge.textContent = 'Jour du dépassement';
+                valEl.textContent = '—';
+                subEl.textContent = 'Données insuffisantes (année complète requise)';
+                return;
+            }
+
+            const ind = periode.net_recurrent_symetrique;
+            const refLabel = isAnneeCivile ? `Base ${periode.annee_calendrier}` : '12 mois glissants';
+            if (badge) badge.textContent = `${refLabel} · Ouvré`;
+            valEl.textContent = formatDepassementDateCompact(ind.date_ouvree);
+            const ratioStr = ind.ratio_pct.toFixed(1).replace('.', ',');
+            const joursStr = ind.jours_gratuits_ouvres.toFixed(1).replace('.', ',');
+            subEl.innerHTML = `${refLabel} — net récurrent (${ratioStr} % du TE)<div>${joursStr} j ouvrés non couverts / ${ind.jours_ouvres_reference} j</div>`;
+            card.title = `${periode.titre} — Net récurrent symétrique (${fmtEuroSimple(ind.montant_qse)} vs ${fmtEuroSimple(ind.montant_te)}, soit ${ind.ratio_pct.toFixed(2)} %). Dépassement ouvré : ${ind.date_ouvree} (calendaire : ${ind.date_calendaire}).`;
+        }
+
+        function renderJourDepassement() {
+            renderJourDepassementKPI();
+            const panel = document.getElementById('jour-depassement-panel');
+            const grid = document.getElementById('jour-depassement-grid');
+            if (!panel) return;
+            if (!grid || !JOUR_DEPASSEMENT) {
+                panel.style.display = 'none';
+                return;
+            }
+            const cards = [];
+            if (JOUR_DEPASSEMENT.annee_civile) cards.push(renderDepassementCard(JOUR_DEPASSEMENT.annee_civile));
+            if (JOUR_DEPASSEMENT.douze_mois_glissants) cards.push(renderDepassementCard(JOUR_DEPASSEMENT.douze_mois_glissants));
+            if (cards.length === 0) {
+                panel.style.display = 'none';
+                return;
+            }
+            panel.style.display = 'block';
+            grid.innerHTML = cards.join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSimulationProspective();
+            renderJourDepassement();
+        });
 
         function getTeComparableNet(d) {
             if (!d) return 0;
@@ -2092,7 +2403,8 @@
                 }
             }
 
-            const hasOverrides = !isNaN(simIndiceVal) || !isNaN(simSftVal) || !isNaN(simIsrVal) || !isNaN(simTauxVal) || advPointIndice !== null;
+            // SIM_INDICE est strictement isolé dans le bloc Simulation prospective et ne doit jamais altérer rawData.
+            const hasOverrides = !isNaN(simSftVal) || !isNaN(simIsrVal) || !isNaN(simTauxVal) || advPointIndice !== null;
             if (hasOverrides) {
                 const targetIndices = simScope === 'all'
                     ? rawData.map((_, idx) => idx)
@@ -2107,11 +2419,11 @@
                     const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0);
                     const oldSFT = d.sft || 0;
 
-                    if (!isNaN(simIndiceVal) && simIndiceVal > 0) {
-                        d.traitement_brut = simIndiceVal * ptIndice;
-                    } else if (advPointIndice !== null && d.point_indice > 0) {
-                        const inm = Math.round(d.traitement_brut / d.point_indice);
-                        d.traitement_brut = inm * advPointIndice;
+                    if (advPointIndice !== null) {
+                        if (d.point_indice > 0) {
+                            const inm = Math.round(d.traitement_brut / d.point_indice);
+                            d.traitement_brut = inm * advPointIndice;
+                        }
                     }
                     if (!isNaN(simSftVal)) d.sft = simSftVal;
                     if (!isNaN(simIsrVal)) d.isr_fixe = simIsrVal;
@@ -2986,18 +3298,39 @@
             }
         }
 
-        // Adaptation des couleurs du graphique pour l'impression (mode clair)
-        window.addEventListener('beforeprint', () => {
+        // Adaptation des couleurs et verrouillage des graphiques pour l'impression (mode clair)
+        let isPrinting = false;
+        let printChartSnapshots = [];
+
+        function clearPrintSnapshots() {
+            printChartSnapshots.forEach(item => {
+                if (item.img) {
+                    if (item.img.parentNode) {
+                        item.img.parentNode.removeChild(item.img);
+                    }
+                }
+                if (item.canvas) {
+                    item.canvas.style.display = item.prevDisplay;
+                }
+            });
+            printChartSnapshots = [];
+        }
+
+        function enterPrintMode() {
+            if (isPrinting) return;
+            isPrinting = true;
+            clearPrintSnapshots();
+
             // Force display / remove hidden class for print layout calculations
             const indexBox = document.querySelector('.index-chart-box');
             const valueBox = document.querySelector('.value-chart-box');
             if (indexBox) {
                 indexBox.classList.remove('hidden-screen');
-                indexBox.offsetHeight; // Force immediate DOM reflow/layout flush
+                indexBox.offsetHeight;
             }
             if (valueBox) {
                 valueBox.classList.remove('hidden-screen');
-                valueBox.offsetHeight; // Force immediate DOM reflow/layout flush
+                valueBox.offsetHeight;
             }
 
             const shortMonths = {
@@ -3016,35 +3349,50 @@
             [chartIndex, chartValue].forEach(c => {
                 if (c) {
                     c.data.labels = shortLabels;
-                    if (c.options.plugins && c.options.plugins.legend) {
-                        c.options.plugins.legend.position = 'bottom';
-                        c.options.plugins.legend.labels.color = '#1e293b';
-                        c.options.plugins.legend.labels.font.size = 8;
-                        c.options.plugins.legend.labels.boxWidth = 10;
-                        c.options.plugins.legend.labels.padding = 4;
+                    if (c.options.plugins) {
+                        if (c.options.plugins.legend) {
+                            c.options.plugins.legend.position = 'bottom';
+                            c.options.plugins.legend.labels.color = '#1e293b';
+                            c.options.plugins.legend.labels.font.size = 8;
+                            c.options.plugins.legend.labels.boxWidth = 10;
+                            c.options.plugins.legend.labels.padding = 4;
+                        }
                     }
-                    if (c.options.scales && c.options.scales.x) {
-                        c.options.scales.x.ticks.maxTicksLimit = 12;
-                        c.options.scales.x.ticks.maxRotation = 0;
-                        c.options.scales.x.ticks.minRotation = 0;
+                    if (c.options.scales) {
+                        if (c.options.scales.x) {
+                            c.options.scales.x.ticks.maxTicksLimit = 12;
+                            c.options.scales.x.ticks.maxRotation = 0;
+                            c.options.scales.x.ticks.minRotation = 0;
+                        }
                     }
-                    c.options.layout = { padding: { left: 15, right: 15 } };
+                    c.options.layout = { padding: { left: 22, right: 10 } };
                 }
             });
 
             [breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
-                    if (c.options.plugins && c.options.plugins.legend) {
-                        c.options.plugins.legend.labels.color = '#1e293b';
-                        c.options.plugins.legend.labels.font.size = 7.5;
-                        c.options.plugins.legend.labels.boxWidth = 8;
-                        c.options.plugins.legend.labels.padding = 3;
+                    if (c.options.plugins) {
+                        if (c.options.plugins.legend) {
+                            c.options.plugins.legend.labels.color = '#1e293b';
+                            c.options.plugins.legend.labels.font.size = 7.5;
+                            c.options.plugins.legend.labels.boxWidth = 8;
+                            c.options.plugins.legend.labels.padding = 3;
+                        }
+                    }
+                    if (c.data) {
+                        if (c.data.datasets) {
+                            if (c.data.datasets[0]) {
+                                c.data.datasets[0].borderColor = '#ffffff';
+                            }
+                        }
                     }
                 }
             });
 
             [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
+                    c.stop();
+                    c.options.animation = false;
                     if (c.options.scales) {
                         if (c.options.scales.x) {
                             c.options.scales.x.grid.color = 'rgba(0, 0, 0, 0.06)';
@@ -3062,13 +3410,59 @@
                             c.options.scales['y-ipc'].ticks.color = '#1e293b';
                         }
                     }
-                    c.resize();
+                    if (c === breakdownChart || c === breakdownTeChart) {
+                        c.resize(260, 250);
+                    } else {
+                        c.resize(680, 360);
+                    }
                     c.update('none');
+
+                    if (c.canvas) {
+                        if (c.canvas.width > 0) {
+                            if (c.canvas.height > 0) {
+                                try {
+                                    const tmpCanvas = document.createElement('canvas');
+                                    tmpCanvas.width = c.canvas.width;
+                                    tmpCanvas.height = c.canvas.height;
+                                    const tmpCtx = tmpCanvas.getContext('2d');
+                                    let dataUrl = '';
+                                    if (tmpCtx) {
+                                        tmpCtx.fillStyle = '#ffffff';
+                                        tmpCtx.fillRect(0, 0, tmpCanvas.width, tmpCanvas.height);
+                                        tmpCtx.drawImage(c.canvas, 0, 0);
+                                        dataUrl = tmpCanvas.toDataURL('image/png');
+                                    } else {
+                                        dataUrl = c.canvas.toDataURL('image/png');
+                                    }
+                                    if (dataUrl) {
+                                        if (dataUrl.indexOf('data:image/png;base64,') === 0) {
+                                            const img = document.createElement('img');
+                                            img.src = dataUrl;
+                                            img.className = 'print-chart-snapshot';
+                                            img.alt = c.canvas.id || 'Graphique';
+                                            const prevDisplay = c.canvas.style.display;
+                                            c.canvas.style.display = 'none';
+                                            if (c.canvas.parentNode) {
+                                                c.canvas.parentNode.appendChild(img);
+                                                printChartSnapshots.push({ canvas: c.canvas, img: img, prevDisplay: prevDisplay });
+                                            }
+                                        }
+                                    }
+                                } catch (err) {
+                                    // Fallback natif sur le canvas contraint en CSS
+                                }
+                            }
+                        }
+                    }
                 }
             });
-        });
+        }
 
-        window.addEventListener('afterprint', () => {
+        function exitPrintMode() {
+            if (!isPrinting) return;
+            isPrinting = false;
+            clearPrintSnapshots();
+
             // Restore screen layout display status
             switchMode(activeMode);
 
@@ -3078,17 +3472,20 @@
             [chartIndex, chartValue].forEach(c => {
                 if (c) {
                     c.data.labels = originalLabels;
-                    if (c.options.plugins && c.options.plugins.legend) {
-                        c.options.plugins.legend.position = 'top';
-                        c.options.plugins.legend.labels.color = '#94a3b8';
-                        c.options.plugins.legend.labels.font.size = 11;
-                        c.options.plugins.legend.labels.boxWidth = 40;
-                        c.options.plugins.legend.labels.padding = 10;
+                    if (c.options.plugins) {
+                        if (c.options.plugins.legend) {
+                            c.options.plugins.legend.position = 'top';
+                            c.options.plugins.legend.labels.font.size = 11;
+                            c.options.plugins.legend.labels.boxWidth = 40;
+                            c.options.plugins.legend.labels.padding = 10;
+                        }
                     }
-                    if (c.options.scales && c.options.scales.x) {
-                        delete c.options.scales.x.ticks.maxTicksLimit;
-                        delete c.options.scales.x.ticks.maxRotation;
-                        delete c.options.scales.x.ticks.minRotation;
+                    if (c.options.scales) {
+                        if (c.options.scales.x) {
+                            delete c.options.scales.x.ticks.maxTicksLimit;
+                            delete c.options.scales.x.ticks.maxRotation;
+                            delete c.options.scales.x.ticks.minRotation;
+                        }
                     }
                     delete c.options.layout;
                 }
@@ -3096,41 +3493,52 @@
 
             [breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
-                    if (c.options.plugins && c.options.plugins.legend) {
-                        c.options.plugins.legend.labels.color = '#94a3b8';
-                        c.options.plugins.legend.labels.font.size = 9;
-                        c.options.plugins.legend.labels.boxWidth = 10;
-                        c.options.plugins.legend.labels.padding = 4;
+                    if (c.options.plugins) {
+                        if (c.options.plugins.legend) {
+                            c.options.plugins.legend.labels.font.size = 9;
+                            c.options.plugins.legend.labels.boxWidth = 10;
+                            c.options.plugins.legend.labels.padding = 4;
+                        }
                     }
                 }
             });
 
             [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
-                    if (c.options.scales) {
-                        if (c.options.scales.x) {
-                            c.options.scales.x.grid.color = 'rgba(255, 255, 255, 0.03)';
-                            c.options.scales.x.ticks.color = '#94a3b8';
-                        }
-                        if (c.options.scales.y) {
-                            c.options.scales.y.grid.color = 'rgba(255, 255, 255, 0.03)';
-                            c.options.scales.y.ticks.color = '#94a3b8';
-                        }
-                        if (c.options.scales['y-salary']) {
-                            c.options.scales['y-salary'].grid.color = 'rgba(255, 255, 255, 0.03)';
-                            c.options.scales['y-salary'].ticks.color = '#3b82f6';
-                        }
-                        if (c.options.scales['y-ipc']) {
-                            c.options.scales['y-ipc'].ticks.color = '#f43f5e';
-                        }
-                    }
+                    c.options.animation = true;
+                }
+            });
+
+            updateChartsTheme();
+
+            [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
+                if (c) {
                     setTimeout(() => {
                         c.resize();
                         c.update('none');
                     }, 100);
                 }
             });
-        });
+        }
+
+        window.addEventListener('beforeprint', enterPrintMode);
+        window.addEventListener('afterprint', exitPrintMode);
+
+        if (window.matchMedia) {
+            const printMediaQuery = window.matchMedia('print');
+            const handlePrintMediaChange = (mql) => {
+                if (mql.matches) {
+                    enterPrintMode();
+                } else {
+                    exitPrintMode();
+                }
+            };
+            if (printMediaQuery.addEventListener) {
+                printMediaQuery.addEventListener('change', handlePrintMediaChange);
+            } else if (printMediaQuery.addListener) {
+                printMediaQuery.addListener(handlePrintMediaChange);
+            }
+        }
 
         // Initialize Chart & Metrics
         const breakdownSelect = document.getElementById('breakdown-month-select');
@@ -3498,7 +3906,6 @@
 
                 if (inpIndice) {
                     inpIndice.value = CONFIG.SIM_INDICE || '';
-                    inpIndice.dispatchEvent(new Event('input'));
                 }
                 if (inpSft && CONFIG.SIM_SFT) inpSft.value = CONFIG.SIM_SFT;
                 if (inpIsr && CONFIG.SIM_ISR) inpIsr.value = CONFIG.SIM_ISR;

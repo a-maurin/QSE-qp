@@ -27,11 +27,7 @@ cp Lisez_moi_Lancement.txt QSE-qp_pack/
 cp vGO/QSE-qp.exe QSE-qp_pack/vGO/
 cp vGO/QSE-qp QSE-qp_pack/vGO/
 chmod +x QSE-qp_pack/vGO/QSE-qp
-if [ -f vGO/config.txt ]; then
-    cp vGO/config.txt QSE-qp_pack/vGO/
-else
-    cp vGO/config.txt.dist QSE-qp_pack/vGO/config.txt
-fi
+cp vGO/config.txt.dist QSE-qp_pack/vGO/config.txt
 cp vGO/template.html QSE-qp_pack/vGO/
 cp vGO/grille_te.csv QSE-qp_pack/vGO/
 

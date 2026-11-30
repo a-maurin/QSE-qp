@@ -58,33 +58,119 @@ type AppConfig struct {
 }
 
 type DashboardData struct {
-	Date                    string  `json:"date"`
-	MonthYear               string  `json:"month_year"`
-	TraitementBrut          float64 `json:"traitement_brut"`
-	IsrFixe                 float64 `json:"isr_fixe"`
-	IsrResultats            float64 `json:"isr_resultats"`
-	Sft                     float64 `json:"sft"`
-	Primes                  float64 `json:"primes"`
-	PrimesPonctuelles       float64 `json:"primes_ponctuelles"`
-	BrutTotal               float64 `json:"brut_total"`
-	NetAvantImpot           float64 `json:"net_avant_impot"`
-	NetSocial               float64 `json:"net_social"`
-	ImpotSource             float64 `json:"impot_source"`
-	NetPaye                 float64 `json:"net_paye"`
+	Date                    string   `json:"date"`
+	MonthYear               string   `json:"month_year"`
+	TraitementBrut          float64  `json:"traitement_brut"`
+	IsrFixe                 float64  `json:"isr_fixe"`
+	IsrResultats            float64  `json:"isr_resultats"`
+	IsrResultatsNet         float64  `json:"isr_resultats_net"`
+	Sft                     float64  `json:"sft"`
+	Primes                  float64  `json:"primes"`
+	FraisExoneres           float64  `json:"frais_exoneres"`
+	PrimesPonctuelles       float64  `json:"primes_ponctuelles"`
+	PrimesPonctuellesNet    float64  `json:"primes_ponctuelles_net"`
+	BrutTotal               float64  `json:"brut_total"`
+	NetAvantImpot           float64  `json:"net_avant_impot"`
+	NetSocial               float64  `json:"net_social"`
+	ImpotSource             float64  `json:"impot_source"`
+	NetPaye                 float64  `json:"net_paye"`
 	Ipc                     *float64 `json:"ipc"`
-	PointIndice             float64 `json:"point_indice"`
-	SmicNet                 float64 `json:"smic_net"`
-	NetRecurrent            float64 `json:"net_recurrent"`
-	NoteCorrection          string  `json:"note_correction,omitempty"`
-	NoteLissage             string  `json:"note_lissage,omitempty"`
-	NoteAlerte              string  `json:"note_alerte,omitempty"`
-	SimulatedNetQSE         float64 `json:"simulated_net_qse"`
-	SimulatedNetTE          float64 `json:"simulated_net_te"`
-	SimulatedBrutBaseTE     float64 `json:"simulated_brut_base_te"`
-	SimulatedIndemnitaireTE float64 `json:"simulated_indemnitaire_te"`
-	SimulatedIfseTE         float64 `json:"simulated_ifse_te"`
-	SimulatedComplTE        float64 `json:"simulated_compl_te"`
-	SimulatedCiaTE          float64 `json:"simulated_cia_te"`
+	PointIndice             float64  `json:"point_indice"`
+	SmicNet                 float64  `json:"smic_net"`
+	NetRecurrent            float64  `json:"net_recurrent"`
+	NetRecurrentSymetrique  float64  `json:"net_recurrent_symetrique"`
+	NetFixeMensuel          float64  `json:"net_fixe_mensuel"`
+	NoteCorrection          string   `json:"note_correction,omitempty"`
+	NoteLissage             string   `json:"note_lissage,omitempty"`
+	NoteAlerte              string   `json:"note_alerte,omitempty"`
+	SimulatedNetQSE         float64  `json:"simulated_net_qse"`
+	SimulatedNetTE          float64  `json:"simulated_net_te"`
+	SimulatedNetTEFixe      float64  `json:"simulated_net_te_fixe"`
+	SimulatedBrutBaseTE     float64  `json:"simulated_brut_base_te"`
+	SimulatedIndemnitaireTE float64  `json:"simulated_indemnitaire_te"`
+	SimulatedIfseTE         float64  `json:"simulated_ifse_te"`
+	SimulatedComplTE        float64  `json:"simulated_compl_te"`
+	SimulatedCiaTE          float64  `json:"simulated_cia_te"`
+}
+
+type BaremeSocial struct {
+	Annee                 int     `json:"annee"`
+	PMSS                  float64 `json:"pmss"`
+	AbattementFraisPro    float64 `json:"abattement_frais_pro"`
+	TauxCSGDeductible     float64 `json:"taux_csg_deductible"`
+	TauxCSGNonDeductible  float64 `json:"taux_csg_non_deductible"`
+	TauxCRDS              float64 `json:"taux_crds"`
+	TauxUrssafPlafonnee   float64 `json:"taux_urssaf_plafonnee"`
+	TauxUrssafDeplafonnee float64 `json:"taux_urssaf_deplafonnee"`
+	TauxIrcantecTrA       float64 `json:"taux_ircantec_tr_a"`
+	TauxIrcantecTrB       float64 `json:"taux_ircantec_tr_b"`
+	TauxPensionCivile     float64 `json:"taux_pension_civile"`
+	TauxRAFP              float64 `json:"taux_rafp"`
+}
+
+type SimulationProspective struct {
+	Active              bool           `json:"active"`
+	MoisReference       string         `json:"mois_reference"`
+	DateReference       string         `json:"date_reference"`
+	InmReel             int            `json:"inm_reel"`
+	InmSimule           int            `json:"inm_simule"`
+	EchelonTEReel       int            `json:"echelon_te_reel"`
+	EchelonTESimule     int            `json:"echelon_te_simule"`
+	Overrides           SimulationOverrides `json:"overrides"`
+	MoisReel            *DashboardData `json:"mois_reel,omitempty"`
+	MoisProjete         *DashboardData `json:"mois_projete,omitempty"`
+	DeltaBrutQSE        float64        `json:"delta_brut_qse"`
+	DeltaNetQSE         float64        `json:"delta_net_qse"`
+	DeltaBrutTE         float64        `json:"delta_brut_te"`
+	DeltaNetTE          float64        `json:"delta_net_te"`
+}
+
+type DepassementIndicateur struct {
+	Libelle              string  `json:"libelle"`
+	MontantQSE           float64 `json:"montant_qse"`
+	MontantTE            float64 `json:"montant_te"`
+	RatioPct             float64 `json:"ratio_pct"`
+	EcartAnnuel          float64 `json:"ecart_annuel"`
+	DateCalendaire       string  `json:"date_calendaire"`
+	JoursGratuitsCal     float64 `json:"jours_gratuits_cal"`
+	DateOuvree           string  `json:"date_ouvree"`
+	JoursGratuitsOuvres  float64 `json:"jours_gratuits_ouvres"`
+	JoursOuvresReference int     `json:"jours_ouvres_reference"`
+}
+
+type DepassementProjection struct {
+	Libelle             string  `json:"libelle"`
+	HausseBrute         float64 `json:"hausse_brute"`
+	GainNetAnnuel       float64 `json:"gain_net_annuel"`
+	MontantQSE          float64 `json:"montant_qse"`
+	MontantTE           float64 `json:"montant_te"`
+	RatioPct            float64 `json:"ratio_pct"`
+	EcartResiduel       float64 `json:"ecart_residuel"`
+	DateCalendaire      string  `json:"date_calendaire"`
+	DateOuvree          string  `json:"date_ouvree"`
+	JoursRegagnesCal    float64 `json:"jours_regagnes_cal"`
+	JoursRegagnesOuvres float64 `json:"jours_regagnes_ouvres"`
+}
+
+type DepassementPeriode struct {
+	Titre               string                  `json:"titre"`
+	SousTitre           string                  `json:"sous_titre"`
+	AnneeCalendrier     int                     `json:"annee_calendrier"`
+	JoursCalendaires    int                     `json:"jours_calendaires"`
+	JoursOuvres         int                     `json:"jours_ouvres"`
+	JoursOuvresPeriode  int                     `json:"jours_ouvres_periode"`
+	BrutGlobal          DepassementIndicateur   `json:"brut_global"`
+	NetReel             DepassementIndicateur   `json:"net_reel"`
+	NetRecurrentSym     DepassementIndicateur   `json:"net_recurrent_symetrique"`
+	ProjectionsNetReel  []DepassementProjection `json:"projections_net_reel"`
+	ProjectionsNetRec   []DepassementProjection `json:"projections_net_recurrent"`
+}
+
+type JourDepassementReport struct {
+	AnneeCivile    *DepassementPeriode `json:"annee_civile,omitempty"`
+	DouzeMoisGliss *DepassementPeriode `json:"douze_mois_glissants,omitempty"`
+	GainNet820     float64             `json:"gain_net_820"`
+	GainNet3320    float64             `json:"gain_net_3320"`
 }
 
 type TEConfig struct {
