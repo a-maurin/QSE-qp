@@ -4,22 +4,85 @@
 
 QSE-qp est un outil autonome d'analyse et de projection des bulletins de paie issus de l'espace ENSAP. Il est destiné aux agents sous Quasi-Statut de l'Environnement (QSE) et permet d'évaluer l'évolution des rémunérations nettes, de simuler l'impact d'une titularisation dans le corps des Techniciens de l'Environnement (TE) de la fonction publique d'État, et de mesurer le pouvoir d'achat en euros constants à l'aide des indices d'inflation de l'INSEE.
 
-L'ensemble des traitements est exécuté localement sur la machine de l'utilisateur. Aucune donnée personnelle issue des bulletins de paie n'est transmise vers l'extérieur.
+**Aucune connaissance en informatique ou en programmation n'est nécessaire pour l'utiliser.** L'ensemble des traitements est exécuté localement sur votre ordinateur : aucune donnée personnelle issue de vos bulletins de paie n'est envoyée sur internet.
 
-## Utilisation
+---
 
-Le programme fonctionne sous Windows et Linux.
+## Installation pas à pas (Windows et Linux)
 
-### Procédure de mise à jour des bulletins
+Si vous n'avez jamais utilisé GitHub, ignorez la liste de fichiers affichée au milieu de cette page et suivez simplement les 4 étapes ci-dessous.
 
-1. Télécharger les nouveaux bulletins de paie au format PDF depuis le portail ENSAP (https://ensap.gouv.fr) sans modifier leur nom d'origine.
-2. Laisser les fichiers dans le répertoire des téléchargements par défaut ou les déposer dans le dossier `fichiers_sources`.
-3. Lancer l'exécution du programme :
-   - Sous Windows : exécuter `Lancer_QSE-qp.bat` ou double-cliquer sur `vGO\QSE-qp.exe`.
-   - Sous Linux : exécuter `./Lancer_QSE-qp.sh` ou lancer le binaire `./vGO/QSE-qp` (le paquet système `poppler-utils` fournissant la commande `pdftotext` doit être installé).
-4. Le logiciel analyse les fichiers PDF, télécharge les derniers indices mensuels de l'INSEE, génère la page `index.html` et ouvre automatiquement le tableau de bord dans le navigateur.
+### Étape 1 : Télécharger le logiciel
 
-Il est également possible de glisser-déposer un ensemble de bulletins PDF directement sur l'exécutable pour traiter des fichiers situés dans un dossier spécifique.
+1. Sur la droite de cette page GitHub, repérez la rubrique **Releases** (ou *Versions*) et cliquez sur la dernière version disponible.
+   *(Sur un petit écran, cette rubrique se trouve parfois tout en bas de la page.)*
+2. En bas de la page qui s'ouvre, cliquez sur **Assets** pour dérouler la liste des fichiers si elle n'est pas déjà ouverte.
+3. Cliquez sur **`QSE-qp_pack.zip`** pour lancer le téléchargement. Le fichier s'enregistre dans votre dossier **Téléchargements**.
+
+### Étape 2 : Décompresser le fichier téléchargé
+
+> **Important :** ne lancez jamais le logiciel directement depuis l'intérieur du fichier `.zip` (le dossier avec une fermeture éclair), sinon le programme ne pourra pas fonctionner correctement.
+
+**Sous Windows :**
+1. Ouvrez votre dossier **Téléchargements**.
+2. Faites un **clic droit** sur le fichier `QSE-qp_pack.zip` (ou `QSE-qp_pack`).
+3. Cliquez sur **Extraire tout...**
+4. Choisissez un emplacement simple où ranger le logiciel (par exemple dans votre dossier **Documents**), puis cliquez sur **Extraire**.
+5. Un nouveau dossier normal nommé `QSE-qp` est créé : c'est celui que vous utiliserez désormais.
+
+**Sous Linux :**
+1. Ouvrez votre dossier **Téléchargements**.
+2. Faites un **clic droit** sur `QSE-qp_pack.zip` puis cliquez sur **Extraire ici** (ou déplacez le dossier extrait dans vos **Documents**).
+3. Installez une seule fois le petit utilitaire de lecture PDF (`poppler-utils`) en ouvrant un terminal et en tapant :
+   ```bash
+   sudo apt install poppler-utils
+   ```
+   *(Commande valable pour Ubuntu, Linux Mint et Debian. Votre mot de passe de session vous sera demandé.)*
+
+### Étape 3 : Récupérer vos bulletins de paie sur ENSAP
+
+1. Connectez-vous à votre espace personnel sur [ensap.gouv.fr](https://ensap.gouv.fr), rubrique **Ma rémunération**.
+2. Téléchargez vos bulletins de paie au format PDF **sans modifier leur nom d'origine**.
+3. Laissez-les simplement dans votre dossier **Téléchargements**, ou copiez-les dans le sous-dossier **`fichiers_sources`** qui se trouve à l'intérieur du dossier `QSE-qp` que vous venez d'extraire.
+
+### Étape 4 : Lancer le programme pour la première fois
+
+**Sous Windows :**
+1. Ouvrez le dossier `QSE-qp` que vous avez extrait à l'étape 2.
+2. Double-cliquez sur le fichier **`Lancer_QSE-qp.bat`** *(si Windows masque les extensions, il s'affiche simplement sous le nom `Lancer_QSE-qp` avec une icône d'engrenages)*.
+   *Alternative : vous pouvez aussi ouvrir le sous-dossier `vGO` et double-cliquer sur `QSE-qp.exe`.*
+3. **Si un écran bleu « Windows a protégé votre ordinateur » apparaît :** c'est normal. Comme QSE-qp est un logiciel libre et gratuit développé de manière indépendante, il ne dispose pas d'une signature payante Microsoft. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+4. Une fenêtre noire apparaît quelques secondes le temps d'analyser vos PDF et de récupérer les derniers indices d'inflation de l'INSEE, puis **votre tableau de bord s'ouvre automatiquement dans votre navigateur internet**.
+
+**Sous Linux :**
+1. Ouvrez le dossier `QSE-qp` extrait.
+2. Double-cliquez sur **`Lancer_QSE-qp.sh`** (et choisissez *Exécuter* si le système vous le demande), ou ouvrez un terminal dans ce dossier et tapez :
+   ```bash
+   chmod +x Lancer_QSE-qp.sh vGO/QSE-qp
+   ./Lancer_QSE-qp.sh
+   ```
+3. Le logiciel analyse vos bulletins et **ouvre automatiquement le tableau de bord (`index.html`) dans votre navigateur**.
+
+---
+
+## Utilisation au quotidien
+
+### Mettre à jour le tableau de bord chaque mois
+
+Une fois l'installation effectuée, la mise à jour prend quelques secondes :
+1. Téléchargez votre nouveau bulletin de paie PDF sur [ensap.gouv.fr](https://ensap.gouv.fr) sans le renommer.
+2. Laissez-le dans votre dossier **Téléchargements** (ou déposez-le dans `fichiers_sources`).
+3. Double-cliquez sur **`Lancer_QSE-qp.bat`** (Windows) ou **`Lancer_QSE-qp.sh`** (Linux). Le tableau de bord s'actualise automatiquement.
+
+> **Astuce :** si vos bulletins sont rangés ailleurs sur votre ordinateur, vous pouvez aussi les sélectionner ensemble puis les **glisser-déposer** directement sur l'exécutable (`vGO\QSE-qp.exe` sous Windows ou `vGO/QSE-qp` sous Linux).
+
+### Dépannage rapide
+
+- **La fenêtre noire se ferme tout de suite ou un message d'erreur apparaît :** vérifiez que vous avez bien **extrait** le dossier (Étape 2) et que vous ne lancez pas le fichier depuis l'archive `.zip`.
+- **Aucun bulletin n'est détecté :** vérifiez que vos fichiers sont bien au format PDF, qu'ils proviennent d'ENSAP sans avoir été renommés, et qu'ils se trouvent dans **Téléchargements** ou dans **`fichiers_sources`**.
+- **Vous n'avez pas de connexion internet :** le logiciel fonctionne quand même. Vos salaires bruts et nets s'afficheront normalement, seule la mise à jour des derniers indices d'inflation INSEE sera mise en pause.
+
+---
 
 ## Moteur de calcul et règles de paie
 
@@ -93,4 +156,4 @@ Conformément au paragraphe 7b de la licence GNU GPL v3, toute copie, redistribu
 
 - Auteur : Aguirre MAURIN
 - Courriel : aguirre.maurin@murena.io
-- Texte intégral : consulter le fichier [LICENSE](file:///media/e357/Windows/Users/aguirre.maurin/Documents/personnel/projets/salaire_qse/LICENSE).
+- Texte intégral : consulter le fichier [LICENSE](LICENSE).
