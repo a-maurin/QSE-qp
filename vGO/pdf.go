@@ -20,7 +20,25 @@ import (
 	"strings"
 )
 
-var numRegex = regexp.MustCompile(`\b\d+[\s\x{00A0}\x{202F}\d]*[,\.]\d{2}\b`)
+var numRegex = regexp.MustCompile(`(?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?`)
+
+func parseFrenchAmount(raw string) (float64, error) {
+	s := strings.TrimSpace(raw)
+	neg := strings.HasPrefix(s, "-") || strings.HasSuffix(s, "-")
+	clean := strings.ReplaceAll(s, "-", "")
+	clean = strings.ReplaceAll(clean, " ", "")
+	clean = strings.ReplaceAll(clean, "\u00A0", "")
+	clean = strings.ReplaceAll(clean, "\u202F", "")
+	clean = strings.ReplaceAll(clean, ",", ".")
+	val, err := strconv.ParseFloat(clean, 64)
+	if err != nil {
+		return 0, err
+	}
+	if neg {
+		val = -val
+	}
+	return val, nil
+}
 
 func resolveCachePath() string {
 	candidates := []string{"cache_extractions.json", "vGO/cache_extractions.json", "../cache_extractions.json"}
@@ -119,12 +137,7 @@ func getValueForCode(text string, code string, nextCode string, window int) *flo
 		return nil
 	}
 
-	clean := strings.ReplaceAll(matches[0], " ", "")
-	clean = strings.ReplaceAll(clean, "\u00A0", "")
-	clean = strings.ReplaceAll(clean, "\u202F", "")
-	clean = strings.ReplaceAll(clean, ",", ".")
-
-	val, err := strconv.ParseFloat(clean, 64)
+	val, err := parseFrenchAmount(matches[0])
 	if err != nil {
 		return nil
 	}
@@ -151,12 +164,7 @@ func getSumForCode(text string, code string, window int) *float64 {
 
 		matches := numRegex.FindAllString(sub, -1)
 		if len(matches) > 0 {
-			clean := strings.ReplaceAll(matches[0], " ", "")
-			clean = strings.ReplaceAll(clean, "\u00A0", "")
-			clean = strings.ReplaceAll(clean, "\u202F", "")
-			clean = strings.ReplaceAll(clean, ",", ".")
-
-			if val, err := strconv.ParseFloat(clean, 64); err == nil {
+			if val, err := parseFrenchAmount(matches[0]); err == nil {
 				total += val
 				found = true
 			}
@@ -226,11 +234,7 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		subStr := string(textRunes[runeIdx:endIdx])
 		match := numRegex.FindString(subStr)
 		if match != "" {
-			clean := strings.ReplaceAll(match, " ", "")
-			clean = strings.ReplaceAll(clean, "\u00A0", "")
-			clean = strings.ReplaceAll(clean, "\u202F", "")
-			clean = strings.ReplaceAll(clean, ",", ".")
-			if val, err := strconv.ParseFloat(clean, 64); err == nil {
+			if val, err := parseFrenchAmount(match); err == nil {
 				netPaye = &val
 			}
 		}
@@ -329,8 +333,10 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	var smic float64
 	if dateKey < "2024-11" {
 		smic = round(1766.92 * 0.78)
-	} else {
+	} else if dateKey < "2026-01" {
 		smic = 1426.30
+	} else {
+		smic = 1443.11
 	}
 
 	var ipc *float64
@@ -343,6 +349,10 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	if config.ExclureSft {
 		sftNet = sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 	}
+
+	origNetPaye := netPayeAjuste
+	origNetSocial := netSocialVal
+	origNetAvant := netAvantVal
 
 	var noteCorrection string
 	if corr, ok := config.Corrections[dateKey]; ok {
@@ -466,28 +476,50 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		SimulatedIfseTE:         round(baseIfseTE),
 		SimulatedComplTE:        round(complTE),
 		SimulatedCiaTE:          round(ciaTE),
+		OrigCaptured:            true,
+		OrigNetPaye:             origNetPaye,
+		OrigNetSocial:           origNetSocial,
+		OrigNetAvantImpot:       origNetAvant,
+		OrigPrimesSoumises:      totalPrimesSoumisesBrut,
 	}
 
 	return data
 }
 
 func moveFile(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
-	defer in.Close()
 
 	out, err := os.Create(dst)
 	if err != nil {
+		_ = in.Close()
 		return err
 	}
-	defer out.Close()
 
 	if _, err = io.Copy(out, in); err != nil {
+		_ = out.Close()
+		_ = in.Close()
+		_ = os.Remove(dst)
 		return err
 	}
-	in.Close()
+	if err = out.Sync(); err != nil {
+		_ = out.Close()
+		_ = in.Close()
+		_ = os.Remove(dst)
+		return err
+	}
+	if err = out.Close(); err != nil {
+		_ = in.Close()
+		_ = os.Remove(dst)
+		return err
+	}
+	_ = in.Close()
 	return os.Remove(src)
 }
 

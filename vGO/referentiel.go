@@ -56,6 +56,7 @@ type QSEReforme202607 struct {
 type QSEReforme202611 struct {
 	SocleOFB             float64 `json:"socle_ofb"`
 	HausseSocleOFB       float64 `json:"hausse_socle_ofb"`
+	HausseSoclePNX       float64 `json:"hausse_socle_pnx,omitempty"`
 	PartVariableRef      float64 `json:"part_variable_ref"`
 	HaussePartVariable   float64 `json:"hausse_part_variable"`
 	PartVariableMax      float64 `json:"part_variable_max"`

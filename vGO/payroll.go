@@ -37,6 +37,7 @@ const (
 	TauxPensionCivile     = 0.1110
 	TauxRAFP              = 0.0500
 	DernierMillesime      = 2026
+	SmicBrutMensuel2026   = 1823.03
 )
 
 // BaremesSociaux historise les taux de cotisations salariales par millésime.
@@ -193,7 +194,7 @@ func CalculerNetTEParAnnee(annee int, tib, primes, sft, nbi float64) ResultatCal
 	assietteCSG := brutGlobal * b.AbattementFraisPro
 	assiettePension := tib + nbi
 	plafondRAFP := tib * 0.20
-	assietteRAFP := math.Min(primes, plafondRAFP)
+	assietteRAFP := math.Min(primes+sft, plafondRAFP)
 
 	csgD := assietteCSG * b.TauxCSGDeductible
 	csgND := assietteCSG * b.TauxCSGNonDeductible
@@ -275,6 +276,9 @@ func CalculerReformeHaussesParMillesime(millesime, etablissement, categorie stri
 		}
 		if millesime == "2026-11" {
 			socle := cat.Reforme202611.HausseSocleOFB
+			if isPnx && cat.Reforme202611.HausseSoclePNX > 0 {
+				socle = cat.Reforme202611.HausseSoclePNX
+			}
 			var primeRisque float64
 			if primeRisqueActif {
 				primeRisque = cat.Reforme202611.GainPrimeRisque
@@ -309,6 +313,18 @@ func CalculerReformeHaussesParMillesime(millesime, etablissement, categorie stri
 
 func CalculerReformeHausses(etablissement, categorie string, primeRisqueActif bool, modulation float64) (float64, float64, float64, float64) {
 	return CalculerReformeHaussesParMillesime("2026-07", etablissement, categorie, primeRisqueActif, modulation)
+}
+
+// ProratiserHaussesReforme applique les règles statutaires temps partiel aux hausses annuelles de réforme QSE :
+// socle, prime de risque et modulation au taux de rémunération (6/7e à 80 %, 32/35e à 90 %, sinon quotité),
+// part variable maintenue intégralement dès 80 % et proratisée en dessous de 80 %.
+func ProratiserHaussesReforme(socle, variable, primeRisque, modulation, quotite float64) (float64, float64, float64, float64) {
+	tauxRem := TauxRemunerationQuotite(quotite)
+	varProrata := variable
+	if quotite > 0 && quotite < 80.0 {
+		varProrata = variable * (quotite / 100.0)
+	}
+	return socle * tauxRem, varProrata, primeRisque * tauxRem, modulation * tauxRem
 }
 
 type ProfilTitulaireResolu struct {
@@ -487,6 +503,9 @@ func ResoudreProfilTitulaire(cfg AppConfig, inmAgent int, pointIndice float64) (
 	tibTP := float64(selected.INM) * pointIndice
 	if selected.TraitementAnnuelBrut > 0 {
 		tibTP = selected.TraitementAnnuelBrut / 12.0
+	} else if pointIndice >= 4.92 && selected.INM > 0 && selected.INM <= 370 && tibTP < SmicBrutMensuel2026 {
+		// Indemnité différentielle SMIC (décret n° 91-769) : plancher SMIC brut 2026 sur les premiers échelons C
+		tibTP = SmicBrutMensuel2026
 	}
 
 	var ifseTP, complTP float64

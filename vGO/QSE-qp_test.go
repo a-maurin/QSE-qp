@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -871,6 +872,231 @@ func TestIrcantecTrancheBHistorise(t *testing.T) {
 		t.Errorf("NetAPayer tranche B invalide")
 	}
 }
+
+func TestLot1_RappelsNegatifsPDF(t *testing.T) {
+	text := `
+101000 TRAITEMENT INDICIAIRE BRUT            2 150,00
+101000 RAPPEL TRAITEMENT INDICIAIRE           -120,50
+202468 ISR PART FIXE                           456,67
+202468 RAPPEL ISR PART FIXE                     56,67-
+104000 SFT                                      75,99
+011100 NET A PAYER AVANT IMPOT               2 050,00
+011300 MONTANT NET SOCIAL                    2 010,00
+558000 PRELEVEMENT A LA SOURCE                 100,00
+NET À PAYER                                  1 950,00
+`
+	tmpDir := t.TempDir()
+	pdfPath := filepath.Join(tmpDir, "2026_03_BP_mars.pdf")
+	if err := os.WriteFile(pdfPath, []byte("dummy"), 0644); err != nil {
+		t.Fatalf("Erreur création PDF factice: %v", err)
+	}
+	info, _ := os.Stat(pdfPath)
+	cache := &AppCache{
+		Files: map[string]PDFCacheEntry{
+			"2026_03_BP_mars.pdf": {Size: info.Size(), ModTime: info.ModTime(), Text: text},
+		},
+		InseeIPC: map[string]float64{},
+	}
+
+	cfg := defaultAppConfig()
+	res := parsePDF(pdfPath, cfg, cache, "")
+	if res == nil {
+		t.Fatalf("parsePDF a retourné nil")
+	}
+	if math.Abs(res.TraitementBrut-2029.50) > 0.01 {
+		t.Errorf("TraitementBrut attendu 2029.50 (2150 - 120.50), obtenu %.2f", res.TraitementBrut)
+	}
+	if math.Abs(res.IsrFixe-400.00) > 0.01 {
+		t.Errorf("IsrFixe attendu 400.00 (456.67 - 56.67), obtenu %.2f", res.IsrFixe)
+	}
+	if math.Abs(res.SmicNet-1443.11) > 0.01 {
+		t.Errorf("SmicNet 2026 attendu 1443.11, obtenu %.2f", res.SmicNet)
+	}
+	if !res.OrigCaptured || math.Abs(res.OrigNetAvantImpot-2050.00) > 0.01 {
+		t.Errorf("OrigCaptured/OrigNetAvantImpot non mémorisé correctement")
+	}
+}
+
+func TestLot1_RAFPInclutSFTSousPlafond(t *testing.T) {
+	tib := 2000.0
+	primes := 100.0 // < plafond RAFP 400 €
+	sft := 100.0
+	resAvec := CalculerNetTEParAnnee(2026, tib, primes, sft, 0.0)
+	resSans := CalculerNetTEParAnnee(2026, tib, primes, 0.0, 0.0)
+	gainNetSft := resAvec.NetAPayer - resSans.NetAPayer
+	// SFT 100 € soumis à CSG/CRDS (9.53025 %) + RAFP (5 %) = 14.53025 % -> gain net attendu ~85.47 €
+	if math.Abs(gainNetSft-85.46975) > 0.02 {
+		t.Errorf("SFT sous plafond RAFP : gain net attendu ~85.47 €, obtenu %.4f €", gainNetSft)
+	}
+}
+
+func TestLot1_ProratisationReformeTempsPartielEtSymetrieSFT(t *testing.T) {
+	_ = loadReferentiels()
+
+	// 1. Proratisation 50 % : socle et variable à 50 %
+	s50, v50, r50, m50 := ProratiserHaussesReforme(1445.0, 275.0, 2500.0, 100.0, 50.0)
+	if math.Abs(s50-722.5) > 0.01 || math.Abs(v50-137.5) > 0.01 || math.Abs(r50-1250.0) > 0.01 || math.Abs(m50-50.0) > 0.01 {
+		t.Errorf("Proratisation 50 %% inattendue: s=%.2f v=%.2f r=%.2f m=%.2f", s50, v50, r50, m50)
+	}
+
+	// 2. Proratisation 80 % : socle/risque à 6/7e, variable maintenue à 100 %
+	s80, v80, r80, _ := ProratiserHaussesReforme(1400.0, 275.0, 2100.0, 0.0, 80.0)
+	if math.Abs(s80-1200.0) > 0.01 || math.Abs(v80-275.0) > 0.01 || math.Abs(r80-1800.0) > 0.01 {
+		t.Errorf("Proratisation 80 %% inattendue: s=%.2f v=%.2f r=%.2f", s80, v80, r80)
+	}
+
+	// 3. Jour du dépassement : gain réforme 50 % ≈ moitié du gain 100 % et symétrie SFT sur NetReel
+	var year2025 []*DashboardData
+	for m := 1; m <= 12; m++ {
+		year2025 = append(year2025, &DashboardData{
+			Date:                    fmt.Sprintf("2025-%02d", m),
+			MonthYear:               fmt.Sprintf("MOIS %d 2025", m),
+			TraitementBrut:          1100.0,
+			IsrFixe:                 228.0,
+			Sft:                     100.0,
+			BrutTotal:               1428.0,
+			NetAvantImpot:           1200.0,
+			NetRecurrent:            1109.53,
+			NetRecurrentSymetrique:  1109.53,
+			SimulatedBrutBaseTE:     1150.0,
+			SimulatedIndemnitaireTE: 550.0,
+			SimulatedNetTE:          1380.0,
+		})
+	}
+	cfg100 := defaultAppConfig()
+	cfg100.Quotite = 100.0
+	cfg100.ExclureSft = true
+	rep100 := CalculerJourDepassementAvecConfig(year2025, cfg100)
+
+	cfg50 := defaultAppConfig()
+	cfg50.Quotite = 50.0
+	cfg50.ExclureSft = true
+	rep50 := CalculerJourDepassementAvecConfig(year2025, cfg50)
+
+	if rep50 == nil || rep100 == nil || rep50.AnneeCivile == nil {
+		t.Fatalf("Rapports Jour du dépassement nil")
+	}
+	if rep50.GainNetReformeBase >= rep100.GainNetReformeBase*0.6 {
+		t.Errorf("Gain réforme 50 %% (%.2f) devrait être environ la moitié du gain 100 %% (%.2f)", rep50.GainNetReformeBase, rep100.GainNetReformeBase)
+	}
+	// Avec ExclureSft=true, NetReel QSE doit exclure le SFT net (12 * ~90.47 = ~1085.64 €)
+	expectedNetReel := 12 * (1200.0 - 100.0*(1.0-0.097*0.9825))
+	if math.Abs(rep50.AnneeCivile.NetReel.MontantQSE-round(expectedNetReel)) > 0.20 {
+		t.Errorf("NetReel QSE hors SFT attendu ~%.2f, obtenu %.2f", expectedNetReel, rep50.AnneeCivile.NetReel.MontantQSE)
+	}
+}
+
+func TestLot1_PlancherSmic2026CategorieC(t *testing.T) {
+	_ = loadReferentiels()
+	cfg := defaultAppConfig()
+	cfg.CorpsCible = "AAAE_ATAE"
+	cfg.GradeCible = "C1"
+	cfg.ModeComparaison = "ECHELON"
+	cfg.EchelonCible = 1 // IM 366 -> 1801.74 € < SMIC 2026 (1823.03 €)
+	cfg.Quotite = 100.0
+
+	p, err := ResoudreProfilTitulaire(cfg, 366, 4.92278)
+	if err != nil {
+		t.Fatalf("ResoudreProfilTitulaire C1 erreur: %v", err)
+	}
+	if math.Abs(p.Tib-SmicBrutMensuel2026) > 0.01 {
+		t.Errorf("Plancher SMIC 2026 attendu %.2f €, obtenu %.2f €", SmicBrutMensuel2026, p.Tib)
+	}
+}
+
+func TestLot1_RecalculContractuelEtRestaurationCorrection(t *testing.T) {
+	_ = loadReferentiels()
+	src := []*DashboardData{
+		{
+			Date:               "2026-04",
+			MonthYear:          "AVRIL 2026",
+			TraitementBrut:     2000.0,
+			IsrFixe:            450.0,
+			IsrResultats:       0.0,
+			Sft:                100.0,
+			FraisExoneres:      30.0,
+			PrimesPonctuelles:  0.0,
+			BrutTotal:          2580.0,
+			NetAvantImpot:      2100.0,
+			NetPaye:            1950.0,
+			NetSocial:          2080.0,
+			PointIndice:        4.92278,
+			OrigCaptured:       true,
+			OrigNetPaye:        1950.0,
+			OrigNetSocial:      2080.0,
+			OrigNetAvantImpot:  2100.0,
+			OrigPrimesSoumises: 450.0,
+		},
+	}
+
+	// 1. Ajout d'une correction manuelle sur NetAvantImpot -> NetRecurrentSymetrique doit être recalculé
+	cfg := defaultAppConfig()
+	cfg.ExclureSft = true
+	newAvant := 2300.0
+	cfg.Corrections = map[string]ManualCorrection{
+		"2026-04": {NetAvantImpot: &newAvant, Comment: "Rappel"},
+	}
+	outCorr := recalculateAllData(src, cfg, SimulationOverrides{})
+	if math.Abs(outCorr[0].NetAvantImpot-2300.0) > 0.01 {
+		t.Fatalf("NetAvantImpot corrigé attendu 2300.0, obtenu %.2f", outCorr[0].NetAvantImpot)
+	}
+	expectedRec := round(2300.0 - 100.0*(1.0-0.097*0.9825) - 30.0)
+	if math.Abs(outCorr[0].NetRecurrentSymetrique-expectedRec) > 0.02 {
+		t.Errorf("NetRecurrentSymetrique après correction attendu %.2f, obtenu %.2f", expectedRec, outCorr[0].NetRecurrentSymetrique)
+	}
+
+	// 2. Suppression de la correction -> restauration exacte des valeurs Orig*
+	cfg.Corrections = map[string]ManualCorrection{}
+	outRestored := recalculateAllData(src, cfg, SimulationOverrides{})
+	if math.Abs(outRestored[0].NetAvantImpot-2100.0) > 0.01 || outRestored[0].NoteCorrection != "" {
+		t.Errorf("Restauration après suppression correction échouée: NetAvant=%.2f Note=%q", outRestored[0].NetAvantImpot, outRestored[0].NoteCorrection)
+	}
+}
+
+func TestLot1_MoveFileEtFetchINSEEMock(t *testing.T) {
+	// 1. moveFile sécurisé
+	tmpDir := t.TempDir()
+	src := filepath.Join(tmpDir, "source.pdf")
+	dst := filepath.Join(tmpDir, "dest.pdf")
+	if err := os.WriteFile(src, []byte("contenu pdf test"), 0644); err != nil {
+		t.Fatalf("WriteFile erreur: %v", err)
+	}
+	if err := moveFile(src, dst); err != nil {
+		t.Fatalf("moveFile erreur: %v", err)
+	}
+	if _, err := os.Stat(src); !os.IsNotExist(err) {
+		t.Errorf("Le fichier source aurait dû être déplacé")
+	}
+	got, err := os.ReadFile(dst)
+	if err != nil || string(got) != "contenu pdf test" {
+		t.Errorf("Contenu déplacé invalide: %q, err=%v", string(got), err)
+	}
+
+	// 2. fetchIPCFromINSEE sur serveur mock (200 SDMX et 500)
+	origBase := inseeBaseURL
+	defer func() { inseeBaseURL = origBase }()
+
+	srvOK := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(`<Series><Obs TIME_PERIOD="2026-11" OBS_VALUE="103.80"/></Series>`))
+	}))
+	defer srvOK.Close()
+	inseeBaseURL = srvOK.URL + "/"
+	resOK := fetchIPCFromINSEE("011814056")
+	if resOK == nil || math.Abs(resOK["2026-11"]-103.80) > 0.001 {
+		t.Errorf("fetchIPCFromINSEE 200 attendu 103.80, obtenu %v", resOK)
+	}
+
+	srvErr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+	}))
+	defer srvErr.Close()
+	inseeBaseURL = srvErr.URL + "/"
+	if resErr := fetchIPCFromINSEE("011814056"); resErr != nil {
+		t.Errorf("fetchIPCFromINSEE 503 devrait retourner nil, obtenu %v", resErr)
+	}
+}
+
 
 
 

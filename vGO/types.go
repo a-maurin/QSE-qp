@@ -107,6 +107,11 @@ type DashboardData struct {
 	SimulatedIfseTE         float64  `json:"simulated_ifse_te"`
 	SimulatedComplTE        float64  `json:"simulated_compl_te"`
 	SimulatedCiaTE          float64  `json:"simulated_cia_te"`
+	OrigCaptured            bool     `json:"-"`
+	OrigNetPaye             float64  `json:"-"`
+	OrigNetSocial           float64  `json:"-"`
+	OrigNetAvantImpot       float64  `json:"-"`
+	OrigPrimesSoumises      float64  `json:"-"`
 }
 
 type BaremeSocial struct {

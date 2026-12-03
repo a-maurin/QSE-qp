@@ -41,8 +41,11 @@ var (
 		"2025-05": 99.96, "2025-06": 100.35, "2025-07": 100.56, "2025-08": 100.99,
 		"2025-09": 99.99, "2025-10": 100.06, "2025-11": 99.87, "2025-12": 99.95,
 		"2026-01": 99.57, "2026-02": 100.20, "2026-03": 101.18, "2026-04": 102.24,
-		"2026-05": 102.37, "2026-06": 102.17,
+		"2026-05": 102.37, "2026-06": 102.09, "2026-07": 102.67, "2026-08": 103.35,
+		"2026-09": 103.07, "2026-10": 103.46,
 	}
+
+	inseeBaseURL = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/"
 
 	cachedRawData    []*DashboardData
 	currentOverrides SimulationOverrides
@@ -79,8 +82,8 @@ func openBrowser(url string) {
 }
 
 func fetchIPCFromINSEE(seriesID string) map[string]float64 {
-	url := fmt.Sprintf("https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/%s", seriesID)
-	client := &http.Client{Timeout: 8 * time.Second}
+	url := fmt.Sprintf("%s%s", inseeBaseURL, seriesID)
+	client := &http.Client{Timeout: 4 * time.Second}
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil
@@ -93,7 +96,12 @@ func fetchIPCFromINSEE(seriesID string) map[string]float64 {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("Réponse HTTP INSEE inattendue (%d) pour la série %s", resp.StatusCode, seriesID)
+		return nil
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 5<<20))
 	if err != nil {
 		return nil
 	}
@@ -159,6 +167,9 @@ func updateIPC(cache *AppCache) {
 			}
 		}
 		log.Printf("Données IPC mises à jour depuis l'INSEE : %d valeurs", len(dynIpc))
+		if cache != nil {
+			saveCache(cache, resolveCachePath())
+		}
 	} else if cache != nil && len(cache.InseeIPC) > 0 {
 		for k, v := range cache.InseeIPC {
 			ipcData[k] = v
@@ -176,10 +187,75 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 	NormalizeConfig(&config)
 	tauxRem := TauxRemunerationQuotite(config.Quotite)
 
-	// 1. Recalculer le comparatif titulaire sur toute la période réelle (jamais de contamination par SIM_INDICE)
+	// 1. Recalculer le volet contractuel (quotité, SFT, corrections) et le comparatif titulaire (jamais de contamination par SIM_INDICE)
 	for _, d := range allData {
+		annee := extractYear(d.Date)
+		bareme := GetBaremeSocial(annee)
+
+		if d.OrigCaptured {
+			d.NetPaye = d.OrigNetPaye
+			d.NetSocial = d.OrigNetSocial
+			d.NetAvantImpot = d.OrigNetAvantImpot
+			d.NoteCorrection = ""
+			if corr, ok := config.Corrections[d.Date]; ok {
+				if corr.NetPaye != nil {
+					d.NetPaye = *corr.NetPaye
+				}
+				if corr.NetSocial != nil {
+					d.NetSocial = *corr.NetSocial
+				}
+				if corr.NetAvantImpot != nil {
+					d.NetAvantImpot = *corr.NetAvantImpot
+				}
+				d.NoteCorrection = corr.Comment
+			}
+
+			sftNet := 0.0
+			if config.ExclureSft {
+				sftNet = d.Sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
+			}
+			primesSoumises := d.OrigPrimesSoumises
+			resQSE := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises, d.Sft, config.Quotite)
+			resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles, d.Sft, config.Quotite)
+			resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles-d.IsrResultats, d.Sft, config.Quotite)
+
+			ponctuelSoumisNet := 0.0
+			if d.PrimesPonctuelles > 0 {
+				ponctuelSoumisNet = round(resQSE.NetAPayer - resQSEHorsPonctuels.NetAPayer)
+			}
+			isrResultatsNet := 0.0
+			if d.IsrResultats > 0 {
+				isrResultatsNet = round(resQSEHorsPonctuels.NetAPayer - resQSEFixe.NetAPayer)
+			}
+			netRecurrentSym := round(d.NetAvantImpot - sftNet - d.FraisExoneres - ponctuelSoumisNet)
+			if netRecurrentSym <= 0 && d.NetPaye > 0 {
+				netRecurrentSym = round(d.NetPaye - sftNet)
+			}
+			netFixeMensuel := round(netRecurrentSym - isrResultatsNet)
+			if netFixeMensuel < 0 {
+				netFixeMensuel = 0
+			}
+
+			d.PrimesPonctuellesNet = round(ponctuelSoumisNet)
+			d.IsrResultatsNet = round(isrResultatsNet)
+			d.NetRecurrentSymetrique = netRecurrentSym
+			d.NetRecurrent = netRecurrentSym
+			d.NetFixeMensuel = netFixeMensuel
+			d.SimulatedNetQSE = round(resQSE.NetAPayer + d.FraisExoneres)
+		} else if corr, ok := config.Corrections[d.Date]; ok {
+			if corr.NetPaye != nil {
+				d.NetPaye = *corr.NetPaye
+			}
+			if corr.NetSocial != nil {
+				d.NetSocial = *corr.NetSocial
+			}
+			if corr.NetAvantImpot != nil {
+				d.NetAvantImpot = *corr.NetAvantImpot
+			}
+			d.NoteCorrection = corr.Comment
+		}
+
 		if (d.TraitementBrut > 0 && d.PointIndice > 0) || strings.EqualFold(config.ModeComparaison, "ECHELON") {
-			annee := extractYear(d.Date)
 			pt := d.PointIndice
 			if pt <= 0 {
 				pt = getPointIndice(d.Date)
@@ -882,7 +958,7 @@ func setupRouter() *http.ServeMux {
 				}
 			}
 			for _, d := range cachedRawData {
-				if d.Date == dateKey {
+				if d.Date == dateKey && !d.OrigCaptured {
 					if newCfg.DeleteCorrection != nil && *newCfg.DeleteCorrection {
 						d.NoteCorrection = ""
 					} else {
