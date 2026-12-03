@@ -1,0 +1,1956 @@
+{
+  "meta": {
+    "date_effet": "2024-01-01",
+    "majoration_im": "+5 points d'IM au 1er janvier 2024 (décret n° 2023-519 du 28 juin 2023)",
+    "valeur_point_indice_mensuel": 4.92278,
+    "regle_reclassement_defaut": "Plus petit échelon du grade cible dont l'INM est >= INM de l'agent (ou échelon cible explicite en mode ECHELON)"
+  },
+  "corps": {
+    "TE": {
+      "code": "TE",
+      "libelle": "Techniciens de l'environnement",
+      "grades": {
+        "B1": {
+          "code": "B1",
+          "libelle": "Technicien de l'environnement",
+          "meta": {
+            "source": "vGO/grille_te.csv (décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "Identique à vGO/grille_te.csv"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 373
+            },
+            {
+              "echelon": 2,
+              "inm": 374
+            },
+            {
+              "echelon": 3,
+              "inm": 375
+            },
+            {
+              "echelon": 4,
+              "inm": 376
+            },
+            {
+              "echelon": 5,
+              "inm": 377
+            },
+            {
+              "echelon": 6,
+              "inm": 386
+            },
+            {
+              "echelon": 7,
+              "inm": 401
+            },
+            {
+              "echelon": 8,
+              "inm": 420
+            },
+            {
+              "echelon": 9,
+              "inm": 436
+            },
+            {
+              "echelon": 10,
+              "inm": 446
+            },
+            {
+              "echelon": 11,
+              "inm": 462
+            },
+            {
+              "echelon": 12,
+              "inm": 482
+            },
+            {
+              "echelon": 13,
+              "inm": 508
+            }
+          ]
+        },
+        "B2": {
+          "code": "B2",
+          "libelle": "Technicien supérieur de l'environnement",
+          "meta": {
+            "source": "vGO/grille_te.csv (décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "Identique à vGO/grille_te.csv"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 376
+            },
+            {
+              "echelon": 2,
+              "inm": 377
+            },
+            {
+              "echelon": 3,
+              "inm": 384
+            },
+            {
+              "echelon": 4,
+              "inm": 395
+            },
+            {
+              "echelon": 5,
+              "inm": 406
+            },
+            {
+              "echelon": 6,
+              "inm": 421
+            },
+            {
+              "echelon": 7,
+              "inm": 441
+            },
+            {
+              "echelon": 8,
+              "inm": 457
+            },
+            {
+              "echelon": 9,
+              "inm": 466
+            },
+            {
+              "echelon": 10,
+              "inm": 485
+            },
+            {
+              "echelon": 11,
+              "inm": 509
+            },
+            {
+              "echelon": 12,
+              "inm": 539
+            }
+          ]
+        },
+        "B3": {
+          "code": "B3",
+          "libelle": "Chef technicien de l'environnement",
+          "meta": {
+            "source": "vGO/grille_te.csv (décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "Identique à vGO/grille_te.csv"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 397
+            },
+            {
+              "echelon": 2,
+              "inm": 409
+            },
+            {
+              "echelon": 3,
+              "inm": 424
+            },
+            {
+              "echelon": 4,
+              "inm": 446
+            },
+            {
+              "echelon": 5,
+              "inm": 470
+            },
+            {
+              "echelon": 6,
+              "inm": 489
+            },
+            {
+              "echelon": 7,
+              "inm": 513
+            },
+            {
+              "echelon": 8,
+              "inm": 539
+            },
+            {
+              "echelon": 9,
+              "inm": 556
+            },
+            {
+              "echelon": 10,
+              "inm": 574
+            },
+            {
+              "echelon": 11,
+              "inm": 592
+            }
+          ]
+        }
+      }
+    },
+    "ATE": {
+      "code": "ATE",
+      "libelle": "Agents techniques de l'environnement (corps en voie d'extinction)",
+      "grades": {
+        "AT": {
+          "code": "AT",
+          "libelle": "Agent technique de l'environnement (12 échelons)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03837, grille 03738) + décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "12 échelons IM 367 à 425 (1er éch. IB 368 / IM 367)"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 367
+            },
+            {
+              "echelon": 2,
+              "inm": 369
+            },
+            {
+              "echelon": 3,
+              "inm": 370
+            },
+            {
+              "echelon": 4,
+              "inm": 373
+            },
+            {
+              "echelon": 5,
+              "inm": 374
+            },
+            {
+              "echelon": 6,
+              "inm": 376
+            },
+            {
+              "echelon": 7,
+              "inm": 377
+            },
+            {
+              "echelon": 8,
+              "inm": 385
+            },
+            {
+              "echelon": 9,
+              "inm": 397
+            },
+            {
+              "echelon": 10,
+              "inm": 409
+            },
+            {
+              "echelon": 11,
+              "inm": 417
+            },
+            {
+              "echelon": 12,
+              "inm": 425
+            }
+          ]
+        },
+        "ATP": {
+          "code": "ATP",
+          "libelle": "Agent technique principal de l'environnement (10 échelons)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03838, grille 03739) + décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "10 échelons IM 373 à 478 (1er éch. IB 388 / IM 373)"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 373
+            },
+            {
+              "echelon": 2,
+              "inm": 375
+            },
+            {
+              "echelon": 3,
+              "inm": 376
+            },
+            {
+              "echelon": 4,
+              "inm": 385
+            },
+            {
+              "echelon": 5,
+              "inm": 398
+            },
+            {
+              "echelon": 6,
+              "inm": 408
+            },
+            {
+              "echelon": 7,
+              "inm": 420
+            },
+            {
+              "echelon": 8,
+              "inm": 435
+            },
+            {
+              "echelon": 9,
+              "inm": 455
+            },
+            {
+              "echelon": 10,
+              "inm": 478
+            }
+          ]
+        }
+      }
+    },
+    "TSDD": {
+      "code": "TSDD",
+      "libelle": "Techniciens supérieurs du développement durable",
+      "grades": {
+        "TSDD": {
+          "code": "TSDD",
+          "libelle": "Technicien supérieur du développement durable (B1)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "13 échelons IM 373 à 508"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 373
+            },
+            {
+              "echelon": 2,
+              "inm": 374
+            },
+            {
+              "echelon": 3,
+              "inm": 375
+            },
+            {
+              "echelon": 4,
+              "inm": 376
+            },
+            {
+              "echelon": 5,
+              "inm": 377
+            },
+            {
+              "echelon": 6,
+              "inm": 386
+            },
+            {
+              "echelon": 7,
+              "inm": 401
+            },
+            {
+              "echelon": 8,
+              "inm": 420
+            },
+            {
+              "echelon": 9,
+              "inm": 436
+            },
+            {
+              "echelon": 10,
+              "inm": 446
+            },
+            {
+              "echelon": 11,
+              "inm": 462
+            },
+            {
+              "echelon": 12,
+              "inm": 482
+            },
+            {
+              "echelon": 13,
+              "inm": 508
+            }
+          ]
+        },
+        "TSPDD": {
+          "code": "TSPDD",
+          "libelle": "Technicien supérieur principal du développement durable (B2)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "12 échelons IM 376 à 539"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 376
+            },
+            {
+              "echelon": 2,
+              "inm": 377
+            },
+            {
+              "echelon": 3,
+              "inm": 384
+            },
+            {
+              "echelon": 4,
+              "inm": 395
+            },
+            {
+              "echelon": 5,
+              "inm": 406
+            },
+            {
+              "echelon": 6,
+              "inm": 421
+            },
+            {
+              "echelon": 7,
+              "inm": 441
+            },
+            {
+              "echelon": 8,
+              "inm": 457
+            },
+            {
+              "echelon": 9,
+              "inm": 466
+            },
+            {
+              "echelon": 10,
+              "inm": 485
+            },
+            {
+              "echelon": 11,
+              "inm": 509
+            },
+            {
+              "echelon": 12,
+              "inm": 539
+            }
+          ]
+        },
+        "TSCDD": {
+          "code": "TSCDD",
+          "libelle": "Technicien supérieur en chef du développement durable (B3)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "11 échelons IM 397 à 592"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 397
+            },
+            {
+              "echelon": 2,
+              "inm": 409
+            },
+            {
+              "echelon": 3,
+              "inm": 424
+            },
+            {
+              "echelon": 4,
+              "inm": 446
+            },
+            {
+              "echelon": 5,
+              "inm": 470
+            },
+            {
+              "echelon": 6,
+              "inm": 489
+            },
+            {
+              "echelon": 7,
+              "inm": 513
+            },
+            {
+              "echelon": 8,
+              "inm": 539
+            },
+            {
+              "echelon": 9,
+              "inm": 556
+            },
+            {
+              "echelon": 10,
+              "inm": 574
+            },
+            {
+              "echelon": 11,
+              "inm": 592
+            }
+          ]
+        }
+      }
+    },
+    "SACDD": {
+      "code": "SACDD",
+      "libelle": "Secrétaires d'administration et de contrôle du développement durable",
+      "grades": {
+        "SACDD_CN": {
+          "code": "SACDD_CN",
+          "libelle": "SACDD classe normale (B1)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "13 échelons IM 373 à 508"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 373
+            },
+            {
+              "echelon": 2,
+              "inm": 374
+            },
+            {
+              "echelon": 3,
+              "inm": 375
+            },
+            {
+              "echelon": 4,
+              "inm": 376
+            },
+            {
+              "echelon": 5,
+              "inm": 377
+            },
+            {
+              "echelon": 6,
+              "inm": 386
+            },
+            {
+              "echelon": 7,
+              "inm": 401
+            },
+            {
+              "echelon": 8,
+              "inm": 420
+            },
+            {
+              "echelon": 9,
+              "inm": 436
+            },
+            {
+              "echelon": 10,
+              "inm": 446
+            },
+            {
+              "echelon": 11,
+              "inm": 462
+            },
+            {
+              "echelon": 12,
+              "inm": 482
+            },
+            {
+              "echelon": 13,
+              "inm": 508
+            }
+          ]
+        },
+        "SACDD_CS": {
+          "code": "SACDD_CS",
+          "libelle": "SACDD classe supérieure (B2)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "12 échelons IM 376 à 539"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 376
+            },
+            {
+              "echelon": 2,
+              "inm": 377
+            },
+            {
+              "echelon": 3,
+              "inm": 384
+            },
+            {
+              "echelon": 4,
+              "inm": 395
+            },
+            {
+              "echelon": 5,
+              "inm": 406
+            },
+            {
+              "echelon": 6,
+              "inm": 421
+            },
+            {
+              "echelon": 7,
+              "inm": 441
+            },
+            {
+              "echelon": 8,
+              "inm": 457
+            },
+            {
+              "echelon": 9,
+              "inm": 466
+            },
+            {
+              "echelon": 10,
+              "inm": 485
+            },
+            {
+              "echelon": 11,
+              "inm": 509
+            },
+            {
+              "echelon": 12,
+              "inm": 539
+            }
+          ]
+        },
+        "SACDD_CE": {
+          "code": "SACDD_CE",
+          "libelle": "SACDD classe exceptionnelle (B3)",
+          "meta": {
+            "source": "Grille B-NES FPE (décret n° 2009-1388 / décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "11 échelons IM 397 à 592"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 397
+            },
+            {
+              "echelon": 2,
+              "inm": 409
+            },
+            {
+              "echelon": 3,
+              "inm": 424
+            },
+            {
+              "echelon": 4,
+              "inm": 446
+            },
+            {
+              "echelon": 5,
+              "inm": 470
+            },
+            {
+              "echelon": 6,
+              "inm": 489
+            },
+            {
+              "echelon": 7,
+              "inm": 513
+            },
+            {
+              "echelon": 8,
+              "inm": 539
+            },
+            {
+              "echelon": 9,
+              "inm": 556
+            },
+            {
+              "echelon": 10,
+              "inm": 574
+            },
+            {
+              "echelon": 11,
+              "inm": 592
+            }
+          ]
+        }
+      }
+    },
+    "IAE": {
+      "code": "IAE",
+      "libelle": "Ingénieurs de l'agriculture et de l'environnement",
+      "grades": {
+        "IAE": {
+          "code": "IAE",
+          "libelle": "Ingénieur de l'agriculture et de l'environnement",
+          "meta": {
+            "source": "agriculture.gouv.fr / décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "10 échelons IM 395 à 678"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 395
+            },
+            {
+              "echelon": 2,
+              "inm": 424
+            },
+            {
+              "echelon": 3,
+              "inm": 450
+            },
+            {
+              "echelon": 4,
+              "inm": 483
+            },
+            {
+              "echelon": 5,
+              "inm": 518
+            },
+            {
+              "echelon": 6,
+              "inm": 545
+            },
+            {
+              "echelon": 7,
+              "inm": 583
+            },
+            {
+              "echelon": 8,
+              "inm": 615
+            },
+            {
+              "echelon": 9,
+              "inm": 642
+            },
+            {
+              "echelon": 10,
+              "inm": 678
+            }
+          ]
+        },
+        "IDAE": {
+          "code": "IDAE",
+          "libelle": "Ingénieur divisionnaire de l'agriculture et de l'environnement",
+          "meta": {
+            "source": "agriculture.gouv.fr / décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "9 échelons IM 524 à 826"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 524
+            },
+            {
+              "echelon": 2,
+              "inm": 560
+            },
+            {
+              "echelon": 3,
+              "inm": 602
+            },
+            {
+              "echelon": 4,
+              "inm": 655
+            },
+            {
+              "echelon": 5,
+              "inm": 690
+            },
+            {
+              "echelon": 6,
+              "inm": 735
+            },
+            {
+              "echelon": 7,
+              "inm": 773
+            },
+            {
+              "echelon": 8,
+              "inm": 811
+            },
+            {
+              "echelon": 9,
+              "inm": 826
+            }
+          ]
+        },
+        "IAE_HC": {
+          "code": "IAE_HC",
+          "libelle": "Ingénieur hors classe de l'agriculture et de l'environnement",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03967, grille 03202 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "5 échelons (700..835) + échelon spécial HEA1/2/3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 700
+            },
+            {
+              "echelon": 2,
+              "inm": 735
+            },
+            {
+              "echelon": 3,
+              "inm": 773
+            },
+            {
+              "echelon": 4,
+              "inm": 811
+            },
+            {
+              "echelon": 5,
+              "inm": 835
+            },
+            {
+              "echelon": 6,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 7,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 8,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        },
+        "CMAE": {
+          "code": "CMAE",
+          "libelle": "Chef de mission de l'agriculture et de l'environnement",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (emploi 00292, grille 01716 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "6 échelons IM 640 à 835 + chevrons HEA1..3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 640
+            },
+            {
+              "echelon": 2,
+              "inm": 679
+            },
+            {
+              "echelon": 3,
+              "inm": 720
+            },
+            {
+              "echelon": 4,
+              "inm": 760
+            },
+            {
+              "echelon": 5,
+              "inm": 797
+            },
+            {
+              "echelon": 6,
+              "inm": 835
+            },
+            {
+              "echelon": 7,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 8,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 9,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        }
+      }
+    },
+    "ITPE": {
+      "code": "ITPE",
+      "libelle": "Ingénieurs des travaux publics de l'État",
+      "grades": {
+        "ITPE": {
+          "code": "ITPE",
+          "libelle": "Ingénieur des travaux publics de l'État",
+          "meta": {
+            "source": "netfonctionnaire.fr / cfdt-ufetam.org (2024)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "10 échelons IM 395 à 678"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 395
+            },
+            {
+              "echelon": 2,
+              "inm": 424
+            },
+            {
+              "echelon": 3,
+              "inm": 450
+            },
+            {
+              "echelon": 4,
+              "inm": 483
+            },
+            {
+              "echelon": 5,
+              "inm": 518
+            },
+            {
+              "echelon": 6,
+              "inm": 545
+            },
+            {
+              "echelon": 7,
+              "inm": 583
+            },
+            {
+              "echelon": 8,
+              "inm": 615
+            },
+            {
+              "echelon": 9,
+              "inm": 642
+            },
+            {
+              "echelon": 10,
+              "inm": 678
+            }
+          ]
+        },
+        "IDTPE": {
+          "code": "IDTPE",
+          "libelle": "Ingénieur divisionnaire des travaux publics de l'État",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 00985, grille 00993)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "9 échelons IM 524 à 826"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 524
+            },
+            {
+              "echelon": 2,
+              "inm": 560
+            },
+            {
+              "echelon": 3,
+              "inm": 602
+            },
+            {
+              "echelon": 4,
+              "inm": 655
+            },
+            {
+              "echelon": 5,
+              "inm": 690
+            },
+            {
+              "echelon": 6,
+              "inm": 735
+            },
+            {
+              "echelon": 7,
+              "inm": 773
+            },
+            {
+              "echelon": 8,
+              "inm": 811
+            },
+            {
+              "echelon": 9,
+              "inm": 826
+            }
+          ]
+        },
+        "ICTPE_G2": {
+          "code": "ICTPE_G2",
+          "libelle": "Ingénieur en chef des TPE (2e groupe)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (emploi 00376, grille 01800)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "6 échelons IM 640 à 835"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 640
+            },
+            {
+              "echelon": 2,
+              "inm": 679
+            },
+            {
+              "echelon": 3,
+              "inm": 720
+            },
+            {
+              "echelon": 4,
+              "inm": 760
+            },
+            {
+              "echelon": 5,
+              "inm": 797
+            },
+            {
+              "echelon": 6,
+              "inm": 835
+            }
+          ]
+        },
+        "ICTPE_G1": {
+          "code": "ICTPE_G1",
+          "libelle": "Ingénieur en chef des TPE (1er groupe)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (emploi 00375, grille 01799 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "5 échelons IM 679 à 835 + chevrons HEA1..3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 679
+            },
+            {
+              "echelon": 2,
+              "inm": 720
+            },
+            {
+              "echelon": 3,
+              "inm": 760
+            },
+            {
+              "echelon": 4,
+              "inm": 797
+            },
+            {
+              "echelon": 5,
+              "inm": 835
+            },
+            {
+              "echelon": 6,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 7,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 8,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        },
+        "ITPE_HC": {
+          "code": "ITPE_HC",
+          "libelle": "Ingénieur hors classe des TPE",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03966, grille 03200 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "5 échelons (700..835) + HEA1/2/3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 700
+            },
+            {
+              "echelon": 2,
+              "inm": 735
+            },
+            {
+              "echelon": 3,
+              "inm": 773
+            },
+            {
+              "echelon": 4,
+              "inm": 811
+            },
+            {
+              "echelon": 5,
+              "inm": 835
+            },
+            {
+              "echelon": 6,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 7,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 8,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        }
+      }
+    },
+    "AAE": {
+      "code": "AAE",
+      "libelle": "Attachés d'administration de l'État",
+      "grades": {
+        "AAE": {
+          "code": "AAE",
+          "libelle": "Attaché d'administration de l'État",
+          "meta": {
+            "source": "CIGEM / cfdt.fr (décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "11 échelons IM 395 à 678"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 395
+            },
+            {
+              "echelon": 2,
+              "inm": 415
+            },
+            {
+              "echelon": 3,
+              "inm": 435
+            },
+            {
+              "echelon": 4,
+              "inm": 455
+            },
+            {
+              "echelon": 5,
+              "inm": 485
+            },
+            {
+              "echelon": 6,
+              "inm": 518
+            },
+            {
+              "echelon": 7,
+              "inm": 550
+            },
+            {
+              "echelon": 8,
+              "inm": 580
+            },
+            {
+              "echelon": 9,
+              "inm": 610
+            },
+            {
+              "echelon": 10,
+              "inm": 645
+            },
+            {
+              "echelon": 11,
+              "inm": 678
+            }
+          ]
+        },
+        "APAE": {
+          "code": "APAE",
+          "libelle": "Attaché principal d'administration",
+          "meta": {
+            "source": "CIGEM / cfdt.fr (décret n° 2023-519)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "10 échelons IM 505 à 826"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 505
+            },
+            {
+              "echelon": 2,
+              "inm": 540
+            },
+            {
+              "echelon": 3,
+              "inm": 580
+            },
+            {
+              "echelon": 4,
+              "inm": 610
+            },
+            {
+              "echelon": 5,
+              "inm": 655
+            },
+            {
+              "echelon": 6,
+              "inm": 695
+            },
+            {
+              "echelon": 7,
+              "inm": 735
+            },
+            {
+              "echelon": 8,
+              "inm": 773
+            },
+            {
+              "echelon": 9,
+              "inm": 811
+            },
+            {
+              "echelon": 10,
+              "inm": 826
+            }
+          ]
+        },
+        "AAE_HC": {
+          "code": "AAE_HC",
+          "libelle": "Attaché d'administration hors classe",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 04031, grille 03213 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "6 échelons (660..835) + échelon spécial HEA1/2/3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 660
+            },
+            {
+              "echelon": 2,
+              "inm": 700
+            },
+            {
+              "echelon": 3,
+              "inm": 735
+            },
+            {
+              "echelon": 4,
+              "inm": 773
+            },
+            {
+              "echelon": 5,
+              "inm": 811
+            },
+            {
+              "echelon": 6,
+              "inm": 835
+            },
+            {
+              "echelon": 7,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 8,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 9,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        },
+        "CAEDAD": {
+          "code": "CAEDAD",
+          "libelle": "Conseiller d'administration de l'écologie et du développement durable",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (emploi 00431, grille 01855 + table HEL A)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "9 échelons IM 557 à 835 + chevrons HEA1..3"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 557
+            },
+            {
+              "echelon": 2,
+              "inm": 595
+            },
+            {
+              "echelon": 3,
+              "inm": 633
+            },
+            {
+              "echelon": 4,
+              "inm": 671
+            },
+            {
+              "echelon": 5,
+              "inm": 709
+            },
+            {
+              "echelon": 6,
+              "inm": 748
+            },
+            {
+              "echelon": 7,
+              "inm": 782
+            },
+            {
+              "echelon": 8,
+              "inm": 812
+            },
+            {
+              "echelon": 9,
+              "inm": 835
+            },
+            {
+              "echelon": 10,
+              "inm": 895,
+              "chevron": "HEA1",
+              "traitement_annuel_brut": 52870.69
+            },
+            {
+              "echelon": 11,
+              "inm": 930,
+              "chevron": "HEA2",
+              "traitement_annuel_brut": 54938.26
+            },
+            {
+              "echelon": 12,
+              "inm": 977,
+              "chevron": "HEA3",
+              "traitement_annuel_brut": 57714.71
+            }
+          ]
+        }
+      }
+    },
+    "IPEF": {
+      "code": "IPEF",
+      "libelle": "Ingénieurs des ponts, des eaux et des forêts",
+      "grades": {
+        "IPEF": {
+          "code": "IPEF",
+          "libelle": "Ingénieur des ponts, des eaux et des forêts",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 05327, grille 03988) — décrets n° 2025-822 et n° 2025-823 du 12 août 2025",
+            "date_effet": "2025-12-01",
+            "verifie_100pct": true,
+            "notes": "Réforme IPEF du 01/12/2025 : 30 échelons linéaires IM 488 à 1062 (hors échelon stagiaire IM 374), sans lettres hors échelle"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 488
+            },
+            {
+              "echelon": 2,
+              "inm": 536
+            },
+            {
+              "echelon": 3,
+              "inm": 582
+            },
+            {
+              "echelon": 4,
+              "inm": 626
+            },
+            {
+              "echelon": 5,
+              "inm": 668
+            },
+            {
+              "echelon": 6,
+              "inm": 708
+            },
+            {
+              "echelon": 7,
+              "inm": 746
+            },
+            {
+              "echelon": 8,
+              "inm": 800
+            },
+            {
+              "echelon": 9,
+              "inm": 849
+            },
+            {
+              "echelon": 10,
+              "inm": 893
+            },
+            {
+              "echelon": 11,
+              "inm": 932
+            },
+            {
+              "echelon": 12,
+              "inm": 966
+            },
+            {
+              "echelon": 13,
+              "inm": 995
+            },
+            {
+              "echelon": 14,
+              "inm": 1007
+            },
+            {
+              "echelon": 15,
+              "inm": 1012
+            },
+            {
+              "echelon": 16,
+              "inm": 1017
+            },
+            {
+              "echelon": 17,
+              "inm": 1021
+            },
+            {
+              "echelon": 18,
+              "inm": 1025
+            },
+            {
+              "echelon": 19,
+              "inm": 1029
+            },
+            {
+              "echelon": 20,
+              "inm": 1032
+            },
+            {
+              "echelon": 21,
+              "inm": 1035
+            },
+            {
+              "echelon": 22,
+              "inm": 1038
+            },
+            {
+              "echelon": 23,
+              "inm": 1041
+            },
+            {
+              "echelon": 24,
+              "inm": 1044
+            },
+            {
+              "echelon": 25,
+              "inm": 1047
+            },
+            {
+              "echelon": 26,
+              "inm": 1050
+            },
+            {
+              "echelon": 27,
+              "inm": 1053
+            },
+            {
+              "echelon": 28,
+              "inm": 1056
+            },
+            {
+              "echelon": 29,
+              "inm": 1059
+            },
+            {
+              "echelon": 30,
+              "inm": 1062
+            }
+          ]
+        },
+        "ICPEF": {
+          "code": "ICPEF",
+          "libelle": "Ingénieur en chef des ponts, des eaux et des forêts",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 05328, grille 03989) — décrets n° 2025-822 et n° 2025-823 du 12 août 2025",
+            "date_effet": "2025-12-01",
+            "verifie_100pct": true,
+            "notes": "Réforme IPEF du 01/12/2025 : 32 échelons linéaires IM 668 à 1387, sans lettres hors échelle"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 668
+            },
+            {
+              "echelon": 2,
+              "inm": 708
+            },
+            {
+              "echelon": 3,
+              "inm": 746
+            },
+            {
+              "echelon": 4,
+              "inm": 800
+            },
+            {
+              "echelon": 5,
+              "inm": 852
+            },
+            {
+              "echelon": 6,
+              "inm": 902
+            },
+            {
+              "echelon": 7,
+              "inm": 950
+            },
+            {
+              "echelon": 8,
+              "inm": 996
+            },
+            {
+              "echelon": 9,
+              "inm": 1040
+            },
+            {
+              "echelon": 10,
+              "inm": 1084
+            },
+            {
+              "echelon": 11,
+              "inm": 1127
+            },
+            {
+              "echelon": 12,
+              "inm": 1169
+            },
+            {
+              "echelon": 13,
+              "inm": 1210
+            },
+            {
+              "echelon": 14,
+              "inm": 1244
+            },
+            {
+              "echelon": 15,
+              "inm": 1271
+            },
+            {
+              "echelon": 16,
+              "inm": 1293
+            },
+            {
+              "echelon": 17,
+              "inm": 1308
+            },
+            {
+              "echelon": 18,
+              "inm": 1318
+            },
+            {
+              "echelon": 19,
+              "inm": 1323
+            },
+            {
+              "echelon": 20,
+              "inm": 1328
+            },
+            {
+              "echelon": 21,
+              "inm": 1333
+            },
+            {
+              "echelon": 22,
+              "inm": 1337
+            },
+            {
+              "echelon": 23,
+              "inm": 1342
+            },
+            {
+              "echelon": 24,
+              "inm": 1347
+            },
+            {
+              "echelon": 25,
+              "inm": 1352
+            },
+            {
+              "echelon": 26,
+              "inm": 1357
+            },
+            {
+              "echelon": 27,
+              "inm": 1362
+            },
+            {
+              "echelon": 28,
+              "inm": 1367
+            },
+            {
+              "echelon": 29,
+              "inm": 1372
+            },
+            {
+              "echelon": 30,
+              "inm": 1377
+            },
+            {
+              "echelon": 31,
+              "inm": 1382
+            },
+            {
+              "echelon": 32,
+              "inm": 1387
+            }
+          ]
+        },
+        "IGPEF": {
+          "code": "IGPEF",
+          "libelle": "Ingénieur général des ponts, des eaux et des forêts",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 05330, grille 03991) — décrets n° 2025-822 et n° 2025-823 du 12 août 2025",
+            "date_effet": "2025-12-01",
+            "verifie_100pct": true,
+            "notes": "Réforme IPEF du 01/12/2025 : 30 échelons linéaires IM 1040 à 1575, sans lettres hors échelle"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 1040
+            },
+            {
+              "echelon": 2,
+              "inm": 1084
+            },
+            {
+              "echelon": 3,
+              "inm": 1127
+            },
+            {
+              "echelon": 4,
+              "inm": 1169
+            },
+            {
+              "echelon": 5,
+              "inm": 1210
+            },
+            {
+              "echelon": 6,
+              "inm": 1248
+            },
+            {
+              "echelon": 7,
+              "inm": 1284
+            },
+            {
+              "echelon": 8,
+              "inm": 1317
+            },
+            {
+              "echelon": 9,
+              "inm": 1349
+            },
+            {
+              "echelon": 10,
+              "inm": 1378
+            },
+            {
+              "echelon": 11,
+              "inm": 1405
+            },
+            {
+              "echelon": 12,
+              "inm": 1430
+            },
+            {
+              "echelon": 13,
+              "inm": 1452
+            },
+            {
+              "echelon": 14,
+              "inm": 1472
+            },
+            {
+              "echelon": 15,
+              "inm": 1490
+            },
+            {
+              "echelon": 16,
+              "inm": 1501
+            },
+            {
+              "echelon": 17,
+              "inm": 1509
+            },
+            {
+              "echelon": 18,
+              "inm": 1515
+            },
+            {
+              "echelon": 19,
+              "inm": 1520
+            },
+            {
+              "echelon": 20,
+              "inm": 1525
+            },
+            {
+              "echelon": 21,
+              "inm": 1530
+            },
+            {
+              "echelon": 22,
+              "inm": 1535
+            },
+            {
+              "echelon": 23,
+              "inm": 1540
+            },
+            {
+              "echelon": 24,
+              "inm": 1545
+            },
+            {
+              "echelon": 25,
+              "inm": 1550
+            },
+            {
+              "echelon": 26,
+              "inm": 1555
+            },
+            {
+              "echelon": 27,
+              "inm": 1560
+            },
+            {
+              "echelon": 28,
+              "inm": 1565
+            },
+            {
+              "echelon": 29,
+              "inm": 1570
+            },
+            {
+              "echelon": 30,
+              "inm": 1575
+            }
+          ]
+        }
+      }
+    },
+    "AAAE_ATAE": {
+      "code": "AAAE_ATAE",
+      "libelle": "Adjoints administratifs et adjoints techniques des administrations de l'État",
+      "grades": {
+        "C1": {
+          "code": "C1",
+          "libelle": "Échelle C1 (Adjoint administratif / technique)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03841, grille 03737)",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "11 échelons IM 366 à 387"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 366
+            },
+            {
+              "echelon": 2,
+              "inm": 367
+            },
+            {
+              "echelon": 3,
+              "inm": 368
+            },
+            {
+              "echelon": 4,
+              "inm": 369
+            },
+            {
+              "echelon": 5,
+              "inm": 370
+            },
+            {
+              "echelon": 6,
+              "inm": 371
+            },
+            {
+              "echelon": 7,
+              "inm": 372
+            },
+            {
+              "echelon": 8,
+              "inm": 373
+            },
+            {
+              "echelon": 9,
+              "inm": 376
+            },
+            {
+              "echelon": 10,
+              "inm": 377
+            },
+            {
+              "echelon": 11,
+              "inm": 387
+            }
+          ]
+        },
+        "C2": {
+          "code": "C2",
+          "libelle": "Échelle C2 (Adjoint principal 2e classe)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03842, grille 03738) + décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "12 échelons IM 367 à 425"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 367
+            },
+            {
+              "echelon": 2,
+              "inm": 369
+            },
+            {
+              "echelon": 3,
+              "inm": 370
+            },
+            {
+              "echelon": 4,
+              "inm": 373
+            },
+            {
+              "echelon": 5,
+              "inm": 374
+            },
+            {
+              "echelon": 6,
+              "inm": 376
+            },
+            {
+              "echelon": 7,
+              "inm": 377
+            },
+            {
+              "echelon": 8,
+              "inm": 385
+            },
+            {
+              "echelon": 9,
+              "inm": 397
+            },
+            {
+              "echelon": 10,
+              "inm": 409
+            },
+            {
+              "echelon": 11,
+              "inm": 417
+            },
+            {
+              "echelon": 12,
+              "inm": 425
+            }
+          ]
+        },
+        "C3": {
+          "code": "C3",
+          "libelle": "Échelle C3 (Adjoint principal 1re classe)",
+          "meta": {
+            "source": "CISIRH — Noyau RH FPE Juillet 2026 (data.gouv.fr) (grade 03843, grille 03739) + décret n° 2023-519",
+            "date_effet": "2024-01-01",
+            "verifie_100pct": true,
+            "notes": "10 échelons IM 373 à 478"
+          },
+          "echelons": [
+            {
+              "echelon": 1,
+              "inm": 373
+            },
+            {
+              "echelon": 2,
+              "inm": 375
+            },
+            {
+              "echelon": 3,
+              "inm": 376
+            },
+            {
+              "echelon": 4,
+              "inm": 385
+            },
+            {
+              "echelon": 5,
+              "inm": 398
+            },
+            {
+              "echelon": 6,
+              "inm": 408
+            },
+            {
+              "echelon": 7,
+              "inm": 420
+            },
+            {
+              "echelon": 8,
+              "inm": 435
+            },
+            {
+              "echelon": 9,
+              "inm": 455
+            },
+            {
+              "echelon": 10,
+              "inm": 478
+            }
+          ]
+        }
+      }
+    }
+  }
+}

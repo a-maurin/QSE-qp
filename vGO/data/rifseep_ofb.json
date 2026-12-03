@@ -1,0 +1,1745 @@
+{
+  "meta": {
+    "sources": [
+      "Note de gestion DGDR-DRH n° 2022-23 du 14 octobre 2022 (RIFSEEP ATE-TE OFB)",
+      "Note de gestion DGDR-DRH n° 2025-08 du 3 juin 2025 (RIFSEEP fonctionnaires OFB, applicable au 1er janvier 2024, Annexe IX CIA campagne 2024)"
+    ],
+    "regle_service_national_2025_08": "Sont assimilés aux services nationaux les directions/pôles des DGD, directions rattachées au DG, certains services DOM et la DR IDF (à compter du 1er janvier 2021).",
+    "regle_service_territorial_2025_08": "Services placés sous l'autorité d'un DR/DIR (services régionaux, départementaux, PNM, délégations de façade/territoriale).",
+    "paliers_cia_2025_08": {
+      "1": 0.0,
+      "2": 0.5,
+      "3": 1.0,
+      "4": 1.25,
+      "5": 1.5
+    },
+    "ecarts_grille_te_csv_vs_note_2022_23": [
+      "Aucun test unitaire existant ne dépendait des compléments IDF/BMI de vGO/grille_te.csv : les compléments TE de rifseep_ofb.json ont été alignés sur la note 2022-23 (IDF : 2 000 / 2 250 / 2 500 €/an ; BMI & Guyane : 2 170 / 2 385 / 2 780 €/an ; Référent départemental : 700 €/an), tandis que vGO/grille_te.csv reste intact."
+    ]
+  },
+  "corps": {
+    "TE": {
+      "code": "TE",
+      "libelle": "Techniciens de l'environnement",
+      "categorie": "B",
+      "source": "Note DGDR-DRH n° 2022-23 + vGO/grille_te.csv",
+      "mode_ifse": "par_grade_echelon_groupe",
+      "groupes": [
+        "1",
+        "2",
+        "3"
+      ],
+      "plafonds_annuels": {
+        "ifse_sans_nas": {
+          "1": 25800.0,
+          "2": 23600.0,
+          "3": 21600.0
+        },
+        "ifse_avec_nas": {
+          "1": 18060.0,
+          "2": 16520.0,
+          "3": 15120.0
+        },
+        "cia": {
+          "1": 3500.0,
+          "2": 3200.0,
+          "3": 2900.0
+        }
+      },
+      "grades": {
+        "B1": {
+          "code": "B1",
+          "libelle": "Technicien de l'environnement",
+          "echelons_mensuel": {
+            "1": {
+              "1": 1105.73,
+              "2": 1028.41,
+              "3": 951.09,
+              "annuel_note_2022_23": {
+                "1": 13268.81,
+                "2": 12340.92,
+                "3": 11413.03
+              }
+            },
+            "2": {
+              "1": 1115.73,
+              "2": 1037.7,
+              "3": 959.68,
+              "annuel_note_2022_23": {
+                "1": 13388.7,
+                "2": 12452.43,
+                "3": 11516.16
+              }
+            },
+            "3": {
+              "1": 1125.72,
+              "2": 1047.0,
+              "3": 968.27,
+              "annuel_note_2022_23": {
+                "1": 13508.6,
+                "2": 12563.95,
+                "3": 11619.29
+              }
+            },
+            "4": {
+              "1": 1135.71,
+              "2": 1056.29,
+              "3": 976.87,
+              "annuel_note_2022_23": {
+                "1": 13628.5,
+                "2": 12675.46,
+                "3": 11722.42
+              }
+            },
+            "5": {
+              "1": 1169.01,
+              "2": 1087.26,
+              "3": 1005.51,
+              "annuel_note_2022_23": {
+                "1": 14028.17,
+                "2": 13047.17,
+                "3": 12066.18
+              }
+            },
+            "6": {
+              "1": 1212.31,
+              "2": 1127.53,
+              "3": 1042.76,
+              "annuel_note_2022_23": {
+                "1": 14547.73,
+                "2": 13530.4,
+                "3": 12513.08
+              }
+            },
+            "7": {
+              "1": 1255.61,
+              "2": 1167.8,
+              "3": 1080.0,
+              "annuel_note_2022_23": {
+                "1": 15067.29,
+                "2": 14013.63,
+                "3": 12959.98
+              }
+            },
+            "8": {
+              "1": 1305.57,
+              "2": 1214.27,
+              "3": 1122.97,
+              "annuel_note_2022_23": {
+                "1": 15666.78,
+                "2": 14571.2,
+                "3": 13475.62
+              }
+            },
+            "9": {
+              "1": 1352.19,
+              "2": 1257.63,
+              "3": 1163.08,
+              "annuel_note_2022_23": {
+                "1": 16226.31,
+                "2": 15091.6,
+                "3": 13956.9
+              }
+            },
+            "10": {
+              "1": 1425.46,
+              "2": 1325.78,
+              "3": 1226.1,
+              "annuel_note_2022_23": {
+                "1": 17105.57,
+                "2": 15909.38,
+                "3": 14713.18
+              }
+            },
+            "11": {
+              "1": 1495.4,
+              "2": 1390.83,
+              "3": 1286.26,
+              "annuel_note_2022_23": {
+                "1": 17944.86,
+                "2": 16689.98,
+                "3": 15435.09
+              }
+            },
+            "12": {
+              "1": 1572.01,
+              "2": 1462.08,
+              "3": 1352.15,
+              "annuel_note_2022_23": {
+                "1": 18864.09,
+                "2": 17544.92,
+                "3": 16225.75
+              }
+            },
+            "13": {
+              "1": 1638.62,
+              "2": 1524.03,
+              "3": 1409.44,
+              "annuel_note_2022_23": {
+                "1": 19663.41,
+                "2": 18288.35,
+                "3": 16913.28
+              }
+            }
+          },
+          "complements_mensuel": {
+            "NONE": 0.0,
+            "IDF": 166.67,
+            "BMI": 180.83,
+            "GUYANE": 180.83,
+            "REFERENT_THEMATIQUE": 58.33
+          },
+          "complements_annuel_note_2022_23": {
+            "IDF": 2000.0,
+            "BMI": 2170.0,
+            "GUYANE": 2170.0,
+            "REFERENT_THEMATIQUE": 700.0
+          }
+        },
+        "B2": {
+          "code": "B2",
+          "libelle": "Technicien supérieur de l'environnement",
+          "echelons_mensuel": {
+            "1": {
+              "1": 1125.72,
+              "2": 1047.0,
+              "3": 968.27,
+              "annuel_note_2022_23": {
+                "1": 13508.6,
+                "2": 12563.95,
+                "3": 11619.29
+              }
+            },
+            "2": {
+              "1": 1152.36,
+              "2": 1071.78,
+              "3": 991.19,
+              "annuel_note_2022_23": {
+                "1": 13828.33,
+                "2": 12861.32,
+                "3": 11894.3
+              }
+            },
+            "3": {
+              "1": 1179.0,
+              "2": 1096.56,
+              "3": 1014.11,
+              "annuel_note_2022_23": {
+                "1": 14148.06,
+                "2": 13158.69,
+                "3": 12169.31
+              }
+            },
+            "4": {
+              "1": 1222.3,
+              "2": 1136.83,
+              "3": 1051.35,
+              "annuel_note_2022_23": {
+                "1": 14667.63,
+                "2": 13641.92,
+                "3": 12616.21
+              }
+            },
+            "5": {
+              "1": 1268.93,
+              "2": 1180.19,
+              "3": 1091.46,
+              "annuel_note_2022_23": {
+                "1": 15227.15,
+                "2": 14162.32,
+                "3": 13097.48
+              }
+            },
+            "6": {
+              "1": 1318.89,
+              "2": 1226.66,
+              "3": 1134.43,
+              "annuel_note_2022_23": {
+                "1": 15826.65,
+                "2": 14719.89,
+                "3": 13613.13
+              }
+            },
+            "7": {
+              "1": 1368.85,
+              "2": 1273.12,
+              "3": 1177.4,
+              "annuel_note_2022_23": {
+                "1": 16426.14,
+                "2": 15277.46,
+                "3": 14128.78
+              }
+            },
+            "8": {
+              "1": 1435.46,
+              "2": 1335.07,
+              "3": 1234.69,
+              "annuel_note_2022_23": {
+                "1": 17225.47,
+                "2": 16020.89,
+                "3": 14816.31
+              }
+            },
+            "9": {
+              "1": 1502.07,
+              "2": 1397.03,
+              "3": 1291.99,
+              "annuel_note_2022_23": {
+                "1": 18024.79,
+                "2": 16764.32,
+                "3": 15503.84
+              }
+            },
+            "10": {
+              "1": 1578.67,
+              "2": 1468.27,
+              "3": 1357.88,
+              "annuel_note_2022_23": {
+                "1": 18944.02,
+                "2": 17619.26,
+                "3": 16294.51
+              }
+            },
+            "11": {
+              "1": 1655.27,
+              "2": 1539.52,
+              "3": 1423.76,
+              "annuel_note_2022_23": {
+                "1": 19863.24,
+                "2": 18474.2,
+                "3": 17085.17
+              }
+            },
+            "12": {
+              "1": 1735.2,
+              "2": 1613.86,
+              "3": 1492.52,
+              "annuel_note_2022_23": {
+                "1": 20822.43,
+                "2": 19366.32,
+                "3": 17910.21
+              }
+            }
+          },
+          "complements_mensuel": {
+            "NONE": 0.0,
+            "IDF": 187.5,
+            "BMI": 198.75,
+            "GUYANE": 198.75,
+            "REFERENT_THEMATIQUE": 58.33
+          },
+          "complements_annuel_note_2022_23": {
+            "IDF": 2250.0,
+            "BMI": 2385.0,
+            "GUYANE": 2385.0,
+            "REFERENT_THEMATIQUE": 700.0
+          }
+        },
+        "B3": {
+          "code": "B3",
+          "libelle": "Chef technicien de l'environnement",
+          "echelons_mensuel": {
+            "1": {
+              "1": 1235.62,
+              "2": 1149.22,
+              "3": 1062.81,
+              "annuel_note_2022_23": {
+                "1": 14827.49,
+                "2": 13790.6,
+                "3": 12753.72
+              }
+            },
+            "2": {
+              "1": 1285.58,
+              "2": 1195.68,
+              "3": 1105.78,
+              "annuel_note_2022_23": {
+                "1": 15426.99,
+                "2": 14348.18,
+                "3": 13269.37
+              }
+            },
+            "3": {
+              "1": 1335.54,
+              "2": 1242.15,
+              "3": 1148.75,
+              "annuel_note_2022_23": {
+                "1": 16026.48,
+                "2": 14905.75,
+                "3": 13785.01
+              }
+            },
+            "4": {
+              "1": 1385.5,
+              "2": 1288.61,
+              "3": 1191.72,
+              "annuel_note_2022_23": {
+                "1": 16625.97,
+                "2": 15463.32,
+                "3": 14300.66
+              }
+            },
+            "5": {
+              "1": 1445.45,
+              "2": 1344.37,
+              "3": 1243.29,
+              "annuel_note_2022_23": {
+                "1": 17345.37,
+                "2": 16132.4,
+                "3": 14919.44
+              }
+            },
+            "6": {
+              "1": 1515.39,
+              "2": 1409.42,
+              "3": 1303.45,
+              "annuel_note_2022_23": {
+                "1": 18184.66,
+                "2": 16913.0,
+                "3": 15641.35
+              }
+            },
+            "7": {
+              "1": 1588.66,
+              "2": 1477.56,
+              "3": 1366.47,
+              "annuel_note_2022_23": {
+                "1": 19063.92,
+                "2": 17730.78,
+                "3": 16397.64
+              }
+            },
+            "8": {
+              "1": 1665.26,
+              "2": 1548.81,
+              "3": 1432.36,
+              "annuel_note_2022_23": {
+                "1": 19983.14,
+                "2": 18585.72,
+                "3": 17188.3
+              }
+            },
+            "9": {
+              "1": 1748.52,
+              "2": 1626.25,
+              "3": 1503.98,
+              "annuel_note_2022_23": {
+                "1": 20982.3,
+                "2": 19515.01,
+                "3": 18047.71
+              }
+            },
+            "10": {
+              "1": 1818.47,
+              "2": 1691.3,
+              "3": 1564.13,
+              "annuel_note_2022_23": {
+                "1": 21821.59,
+                "2": 20295.61,
+                "3": 18769.62
+              }
+            },
+            "11": {
+              "1": 1891.74,
+              "2": 1759.45,
+              "3": 1627.16,
+              "annuel_note_2022_23": {
+                "1": 22700.85,
+                "2": 21113.38,
+                "3": 19525.91
+              }
+            }
+          },
+          "complements_mensuel": {
+            "NONE": 0.0,
+            "IDF": 208.33,
+            "BMI": 231.67,
+            "GUYANE": 231.67,
+            "REFERENT_THEMATIQUE": 58.33
+          },
+          "complements_annuel_note_2022_23": {
+            "IDF": 2500.0,
+            "BMI": 2780.0,
+            "GUYANE": 2780.0,
+            "REFERENT_THEMATIQUE": 700.0
+          }
+        }
+      },
+      "cia": {
+        "mode": "par_niveau_poste_et_perf",
+        "paliers": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "bareme_annuel": {
+          "A": {
+            "libelle": "Chef de service départemental",
+            "montants": [
+              0.0,
+              875.0,
+              1750.0,
+              2000.0,
+              2250.0
+            ]
+          },
+          "B": {
+            "libelle": "Chef de service départemental adjoint / Chef opérations PNM / Chef pôle BMI",
+            "montants": [
+              0.0,
+              437.5,
+              875.0,
+              1000.0,
+              1125.0
+            ]
+          },
+          "C": {
+            "libelle": "Autres fonctions d'encadrement hiérarchique",
+            "montants": [
+              0.0,
+              350.0,
+              700.0,
+              850.0,
+              1000.0
+            ]
+          },
+          "D": {
+            "libelle": "Autres fonctions",
+            "montants": [
+              0.0,
+              100.0,
+              200.0,
+              250.0,
+              300.0
+            ]
+          }
+        }
+      }
+    },
+    "ATE": {
+      "code": "ATE",
+      "libelle": "Agents techniques de l'environnement",
+      "categorie": "C",
+      "source": "Note DGDR-DRH n° 2022-23 (Annexe II)",
+      "mode_ifse": "par_grade_echelon_groupe",
+      "groupes": [
+        "1",
+        "2"
+      ],
+      "plafonds_annuels": {
+        "ifse_sans_nas": {
+          "1": 18800.0,
+          "2": 17860.0
+        },
+        "ifse_avec_nas": {
+          "1": 13160.0,
+          "2": 12500.0
+        },
+        "cia": {
+          "1": 2140.0,
+          "2": 1955.0
+        }
+      },
+      "grades": {
+        "AT": {
+          "code": "AT",
+          "libelle": "Agent technique de l'environnement",
+          "echelons_mensuel": {
+            "1": {
+              "1": 897.98,
+              "2": 822.52,
+              "annuel_note_2022_23": {
+                "1": 10775.8,
+                "2": 9870.27
+              }
+            },
+            "2": {
+              "1": 903.53,
+              "2": 827.6,
+              "annuel_note_2022_23": {
+                "1": 10842.32,
+                "2": 9931.2
+              }
+            },
+            "3": {
+              "1": 909.07,
+              "2": 832.68,
+              "annuel_note_2022_23": {
+                "1": 10908.84,
+                "2": 9992.13
+              }
+            },
+            "4": {
+              "1": 920.16,
+              "2": 842.83,
+              "annuel_note_2022_23": {
+                "1": 11041.87,
+                "2": 10113.99
+              }
+            },
+            "5": {
+              "1": 939.56,
+              "2": 860.6,
+              "annuel_note_2022_23": {
+                "1": 11274.68,
+                "2": 10327.23
+              }
+            },
+            "6": {
+              "1": 958.96,
+              "2": 878.37,
+              "annuel_note_2022_23": {
+                "1": 11507.49,
+                "2": 10540.48
+              }
+            },
+            "7": {
+              "1": 997.76,
+              "2": 913.91,
+              "annuel_note_2022_23": {
+                "1": 11973.12,
+                "2": 10966.97
+              }
+            },
+            "8": {
+              "1": 1042.1,
+              "2": 954.53,
+              "annuel_note_2022_23": {
+                "1": 12505.25,
+                "2": 11454.39
+              }
+            },
+            "9": {
+              "1": 1067.05,
+              "2": 977.38,
+              "annuel_note_2022_23": {
+                "1": 12804.58,
+                "2": 11728.57
+              }
+            },
+            "10": {
+              "1": 1103.08,
+              "2": 1010.38,
+              "annuel_note_2022_23": {
+                "1": 13236.94,
+                "2": 12124.6
+              }
+            },
+            "11": {
+              "1": 1128.02,
+              "2": 1033.23,
+              "annuel_note_2022_23": {
+                "1": 13536.27,
+                "2": 12398.77
+              }
+            },
+            "12": {
+              "1": 1141.75,
+              "2": 1045.8,
+              "annuel_note_2022_23": {
+                "1": 13700.95,
+                "2": 12549.61
+              }
+            }
+          },
+          "complements_mensuel": {
+            "NONE": 0.0,
+            "IDF": 150.0,
+            "BMI": 161.67
+          },
+          "complements_annuel_note_2022_23": {
+            "IDF": 1800.0,
+            "BMI": 1940.0,
+            "GUYANE": 1940.0,
+            "REFERENT_THEMATIQUE_G2": 500.0
+          }
+        },
+        "ATP": {
+          "code": "ATP",
+          "libelle": "Agent technique principal de l'environnement",
+          "echelons_mensuel": {
+            "1": {
+              "1": 936.81,
+              "2": 858.08,
+              "annuel_note_2022_23": {
+                "1": 11241.68,
+                "2": 10297.0
+              }
+            },
+            "2": {
+              "1": 956.18,
+              "2": 875.83,
+              "annuel_note_2022_23": {
+                "1": 11474.22,
+                "2": 10510.0
+              }
+            },
+            "3": {
+              "1": 983.9,
+              "2": 901.22,
+              "annuel_note_2022_23": {
+                "1": 11806.82,
+                "2": 10814.65
+              }
+            },
+            "4": {
+              "1": 1025.48,
+              "2": 939.3,
+              "annuel_note_2022_23": {
+                "1": 12305.7,
+                "2": 11271.61
+              }
+            },
+            "5": {
+              "1": 1067.05,
+              "2": 977.38,
+              "annuel_note_2022_23": {
+                "1": 12804.58,
+                "2": 11728.57
+              }
+            },
+            "6": {
+              "1": 1087.83,
+              "2": 996.42,
+              "annuel_note_2022_23": {
+                "1": 13053.97,
+                "2": 11957.0
+              }
+            },
+            "7": {
+              "1": 1108.62,
+              "2": 1015.46,
+              "annuel_note_2022_23": {
+                "1": 13303.46,
+                "2": 12185.52
+              }
+            },
+            "8": {
+              "1": 1169.6,
+              "2": 1071.31,
+              "annuel_note_2022_23": {
+                "1": 14035.15,
+                "2": 12855.73
+              }
+            },
+            "9": {
+              "1": 1208.4,
+              "2": 1106.85,
+              "annuel_note_2022_23": {
+                "1": 14500.77,
+                "2": 13282.22
+              }
+            },
+            "10": {
+              "1": 1280.46,
+              "2": 1172.86,
+              "annuel_note_2022_23": {
+                "1": 15365.5,
+                "2": 14074.28
+              }
+            }
+          },
+          "complements_mensuel": {
+            "NONE": 0.0,
+            "IDF": 175.0,
+            "BMI": 194.58
+          },
+          "complements_annuel_note_2022_23": {
+            "IDF": 2100.0,
+            "BMI": 2335.0,
+            "GUYANE": 2335.0,
+            "REFERENT_THEMATIQUE_G2": 500.0
+          }
+        }
+      },
+      "cia": {
+        "mode": "par_niveau_poste_et_perf",
+        "paliers": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "bareme_annuel": {
+          "A": {
+            "libelle": "Chef de service départemental",
+            "montants": [
+              0.0,
+              875.0,
+              1750.0,
+              2000.0,
+              2250.0
+            ]
+          },
+          "B": {
+            "libelle": "Chef de service départemental adjoint / Chef opérations PNM / Chef pôle BMI",
+            "montants": [
+              0.0,
+              437.5,
+              875.0,
+              1000.0,
+              1125.0
+            ]
+          },
+          "C": {
+            "libelle": "Autres fonctions d'encadrement hiérarchique",
+            "montants": [
+              0.0,
+              350.0,
+              700.0,
+              850.0,
+              1000.0
+            ]
+          },
+          "D": {
+            "libelle": "Autres fonctions",
+            "montants": [
+              0.0,
+              100.0,
+              200.0,
+              250.0,
+              300.0
+            ]
+          }
+        }
+      }
+    },
+    "TSDD": {
+      "code": "TSDD",
+      "libelle": "Techniciens supérieurs du développement durable",
+      "categorie": "B",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe VI & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2",
+        "3"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "TSDD": {
+          "code": "TSDD",
+          "libelle": "Technicien supérieur du développement durable (B1)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10150.0,
+              "TERRITORIAL": 8700.0
+            },
+            "2": {
+              "NATIONAL": 9300.0,
+              "TERRITORIAL": 7340.0
+            },
+            "3": {
+              "NATIONAL": 8300.0,
+              "TERRITORIAL": 6650.0
+            }
+          }
+        },
+        "TSPDD": {
+          "code": "TSPDD",
+          "libelle": "Technicien supérieur principal du développement durable (B2)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10550.0,
+              "TERRITORIAL": 9025.0
+            },
+            "2": {
+              "NATIONAL": 9600.0,
+              "TERRITORIAL": 7900.0
+            },
+            "3": {
+              "NATIONAL": 8800.0,
+              "TERRITORIAL": 7600.0
+            }
+          }
+        },
+        "TSCDD": {
+          "code": "TSCDD",
+          "libelle": "Technicien supérieur en chef du développement durable (B3)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10950.0,
+              "TERRITORIAL": 9300.0
+            },
+            "2": {
+              "NATIONAL": 10150.0,
+              "TERRITORIAL": 8800.0
+            },
+            "3": {
+              "NATIONAL": 9750.0,
+              "TERRITORIAL": 8400.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 275.0,
+        "informatique": {
+          "programmeur_pupitreur": 4170.0,
+          "chef_programmeur": 5100.0,
+          "chef_exploitation_systemes": 6270.0
+        },
+        "comite_domaine": {
+          "expert_international": 1500.0,
+          "expert": 1200.0,
+          "specialiste": 600.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "ensemble_grades": {
+            "NATIONAL": {
+              "montant_enveloppe": 810.0,
+              "montant_niveau3": 737.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 675.0,
+              "montant_niveau3": 614.0
+            }
+          }
+        }
+      }
+    },
+    "SACDD": {
+      "code": "SACDD",
+      "libelle": "Secrétaires d'administration et de contrôle du développement durable",
+      "categorie": "B",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe VI & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2",
+        "3"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "SACDD_CN": {
+          "code": "SACDD_CN",
+          "libelle": "SACDD classe normale (B1)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10150.0,
+              "TERRITORIAL": 8700.0
+            },
+            "2": {
+              "NATIONAL": 9300.0,
+              "TERRITORIAL": 7340.0
+            },
+            "3": {
+              "NATIONAL": 8300.0,
+              "TERRITORIAL": 6650.0
+            }
+          }
+        },
+        "SACDD_CS": {
+          "code": "SACDD_CS",
+          "libelle": "SACDD classe supérieure (B2)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10550.0,
+              "TERRITORIAL": 9025.0
+            },
+            "2": {
+              "NATIONAL": 9600.0,
+              "TERRITORIAL": 7900.0
+            },
+            "3": {
+              "NATIONAL": 8800.0,
+              "TERRITORIAL": 7600.0
+            }
+          }
+        },
+        "SACDD_CE": {
+          "code": "SACDD_CE",
+          "libelle": "SACDD classe exceptionnelle (B3)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 10950.0,
+              "TERRITORIAL": 9300.0
+            },
+            "2": {
+              "NATIONAL": 10150.0,
+              "TERRITORIAL": 8800.0
+            },
+            "3": {
+              "NATIONAL": 9750.0,
+              "TERRITORIAL": 8400.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 275.0,
+        "informatique": {
+          "programmeur_pupitreur": 4170.0,
+          "chef_programmeur": 5100.0,
+          "chef_exploitation_systemes": 6270.0
+        },
+        "comite_domaine": {
+          "expert_international": 1500.0,
+          "expert": 1200.0,
+          "specialiste": 600.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "ensemble_grades": {
+            "NATIONAL": {
+              "montant_enveloppe": 810.0,
+              "montant_niveau3": 737.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 675.0,
+              "montant_niveau3": 614.0
+            }
+          }
+        }
+      }
+    },
+    "IAE": {
+      "code": "IAE",
+      "libelle": "Ingénieurs de l'agriculture et de l'environnement",
+      "categorie": "A",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe IV & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2",
+        "3-1",
+        "3-2",
+        "4"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "IAE": {
+          "code": "IAE",
+          "libelle": "Ingénieur de l'agriculture et de l'environnement (1er grade)",
+          "niveau_cia": "1er_grade",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18000.0
+            },
+            "2": {
+              "NATIONAL": 18900.0,
+              "TERRITORIAL": 15700.0
+            },
+            "3-1": {
+              "NATIONAL": 16820.0,
+              "TERRITORIAL": 14540.0
+            },
+            "3-2": {
+              "NATIONAL": 15700.0,
+              "TERRITORIAL": 13700.0
+            },
+            "4": {
+              "NATIONAL": 14800.0,
+              "TERRITORIAL": 13200.0
+            }
+          }
+        },
+        "IDAE": {
+          "code": "IDAE",
+          "libelle": "Ingénieur divisionnaire de l'agriculture et de l'environnement (2e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 24600.0,
+              "TERRITORIAL": 22300.0
+            },
+            "2": {
+              "NATIONAL": 22500.0,
+              "TERRITORIAL": 20300.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "IAE_HC": {
+          "code": "IAE_HC",
+          "libelle": "Ingénieur hors classe de l'agriculture et de l'environnement (3e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 32000.0,
+              "TERRITORIAL": 30500.0
+            },
+            "2": {
+              "NATIONAL": 25800.0,
+              "TERRITORIAL": 24200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            }
+          }
+        },
+        "CMAE": {
+          "code": "CMAE",
+          "libelle": "Emploi fonctionnel chef de mission de l'agriculture et de l'environnement",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 27400.0,
+              "TERRITORIAL": 25500.0
+            },
+            "2": {
+              "NATIONAL": 24300.0,
+              "TERRITORIAL": 22200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 220.0,
+        "directeur_national_ou_regional": 5000.0,
+        "directeur_adjoint_ou_delegue_pnm_facade": 3000.0,
+        "informatique": {
+          "analyste": 3935.0,
+          "chef_projet_exploitation_systemes": 6270.0
+        },
+        "comite_domaine": {
+          "expert_international": 1500.0,
+          "expert": 1200.0,
+          "specialiste": 600.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "1er_grade": {
+            "NATIONAL": {
+              "montant_enveloppe": 1460.0,
+              "montant_niveau3": 1329.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1270.0,
+              "montant_niveau3": 1156.0
+            }
+          },
+          "2e_3e_grade_et_ef": {
+            "NATIONAL": {
+              "montant_enveloppe": 1620.0,
+              "montant_niveau3": 1474.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1435.0,
+              "montant_niveau3": 1306.0
+            }
+          }
+        }
+      }
+    },
+    "ITPE": {
+      "code": "ITPE",
+      "libelle": "Ingénieurs des travaux publics de l'État",
+      "categorie": "A",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe V & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2",
+        "3-1",
+        "3-2",
+        "4"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "ITPE": {
+          "code": "ITPE",
+          "libelle": "Ingénieur des travaux publics de l'État (1er grade)",
+          "niveau_cia": "1er_grade",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18000.0
+            },
+            "2": {
+              "NATIONAL": 18900.0,
+              "TERRITORIAL": 15700.0
+            },
+            "3-1": {
+              "NATIONAL": 16820.0,
+              "TERRITORIAL": 14540.0
+            },
+            "3-2": {
+              "NATIONAL": 15700.0,
+              "TERRITORIAL": 13700.0
+            },
+            "4": {
+              "NATIONAL": 14800.0,
+              "TERRITORIAL": 13200.0
+            }
+          }
+        },
+        "IDTPE": {
+          "code": "IDTPE",
+          "libelle": "Ingénieur divisionnaire des travaux publics de l'État (2e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 24600.0,
+              "TERRITORIAL": 22300.0
+            },
+            "2": {
+              "NATIONAL": 22500.0,
+              "TERRITORIAL": 20300.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "ICTPE_G2": {
+          "code": "ICTPE_G2",
+          "libelle": "Ingénieur en chef des travaux publics de l'État (2e groupe)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 27600.0,
+              "TERRITORIAL": 26600.0
+            },
+            "2": {
+              "NATIONAL": 25800.0,
+              "TERRITORIAL": 24200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "ICTPE_G1": {
+          "code": "ICTPE_G1",
+          "libelle": "Ingénieur en chef des travaux publics de l'État (1er groupe)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 34000.0,
+              "TERRITORIAL": 33000.0
+            },
+            "2": {
+              "NATIONAL": 25800.0,
+              "TERRITORIAL": 24200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "ITPE_HC": {
+          "code": "ITPE_HC",
+          "libelle": "Ingénieur hors classe des travaux publics de l'État (3e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 36500.0,
+              "TERRITORIAL": 35500.0
+            },
+            "2": {
+              "NATIONAL": 25800.0,
+              "TERRITORIAL": 24200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 220.0,
+        "informatique": {
+          "analyste": 3935.0,
+          "chef_projet_exploitation_systemes": 6270.0
+        },
+        "comite_domaine": {
+          "expert_international": 1500.0,
+          "expert": 1200.0,
+          "specialiste": 600.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "1er_grade": {
+            "NATIONAL": {
+              "montant_enveloppe": 1460.0,
+              "montant_niveau3": 1329.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1270.0,
+              "montant_niveau3": 1156.0
+            }
+          },
+          "2e_3e_grade_et_ef": {
+            "NATIONAL": {
+              "montant_enveloppe": 1620.0,
+              "montant_niveau3": 1474.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1435.0,
+              "montant_niveau3": 1306.0
+            }
+          }
+        }
+      }
+    },
+    "AAE": {
+      "code": "AAE",
+      "libelle": "Attachés d'administration de l'État",
+      "categorie": "A",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe III & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2",
+        "3-1",
+        "3-2",
+        "4"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "AAE": {
+          "code": "AAE",
+          "libelle": "Attaché d'administration de l'État (1er grade)",
+          "niveau_cia": "1er_grade",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18000.0
+            },
+            "2": {
+              "NATIONAL": 18900.0,
+              "TERRITORIAL": 15700.0
+            },
+            "3-1": {
+              "NATIONAL": 16820.0,
+              "TERRITORIAL": 14540.0
+            },
+            "3-2": {
+              "NATIONAL": 15700.0,
+              "TERRITORIAL": 13700.0
+            },
+            "4": {
+              "NATIONAL": 14800.0,
+              "TERRITORIAL": 13200.0
+            }
+          }
+        },
+        "APAE": {
+          "code": "APAE",
+          "libelle": "Attaché principal d'administration (2e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 24600.0,
+              "TERRITORIAL": 22300.0
+            },
+            "2": {
+              "NATIONAL": 22500.0,
+              "TERRITORIAL": 20300.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "AAE_HC": {
+          "code": "AAE_HC",
+          "libelle": "Attaché d'administration hors classe (3e grade)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 32000.0,
+              "TERRITORIAL": 30500.0
+            },
+            "2": {
+              "NATIONAL": 25800.0,
+              "TERRITORIAL": 24200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        },
+        "CAEDAD": {
+          "code": "CAEDAD",
+          "libelle": "Emploi fonctionnel de conseiller d'administration (CAEDAD/CM/CAM)",
+          "niveau_cia": "2e_3e_grade_et_ef",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 27000.0,
+              "TERRITORIAL": 25500.0
+            },
+            "2": {
+              "NATIONAL": 24300.0,
+              "TERRITORIAL": 22200.0
+            },
+            "3-1": {
+              "NATIONAL": 21700.0,
+              "TERRITORIAL": 19050.0
+            },
+            "3-2": {
+              "NATIONAL": 20500.0,
+              "TERRITORIAL": 18300.0
+            },
+            "4": {
+              "NATIONAL": 18400.0,
+              "TERRITORIAL": 17250.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 220.0,
+        "directeur_national_ou_regional": 5000.0,
+        "directeur_adjoint_ou_delegue_pnm_facade": 3000.0,
+        "aae_1er_grade_3e_poste_dn_g4": 1300.0,
+        "informatique": {
+          "analyste": 3935.0,
+          "chef_projet_exploitation_systemes": 6270.0
+        },
+        "comite_domaine": {
+          "expert_international": 1500.0,
+          "expert": 1200.0,
+          "specialiste": 600.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "1er_grade": {
+            "NATIONAL": {
+              "montant_enveloppe": 1460.0,
+              "montant_niveau3": 1329.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1270.0,
+              "montant_niveau3": 1156.0
+            }
+          },
+          "2e_3e_grade_et_ef": {
+            "NATIONAL": {
+              "montant_enveloppe": 1620.0,
+              "montant_niveau3": 1474.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 1435.0,
+              "montant_niveau3": 1306.0
+            }
+          }
+        }
+      }
+    },
+    "IPEF": {
+      "code": "IPEF",
+      "libelle": "Ingénieurs des ponts, des eaux et des forêts",
+      "categorie": "A+",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe II & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2-1",
+        "2-2",
+        "3-1",
+        "3-2",
+        "4"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "IPEF": {
+          "code": "IPEF",
+          "libelle": "Ingénieur des ponts, des eaux et des forêts (1er grade)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 37300.0,
+              "TERRITORIAL": null
+            },
+            "2-1": {
+              "NATIONAL": 37300.0,
+              "TERRITORIAL": 33780.0
+            },
+            "2-2": {
+              "NATIONAL": 34800.0,
+              "TERRITORIAL": 32180.0
+            },
+            "3-1": {
+              "NATIONAL": 31800.0,
+              "TERRITORIAL": 29760.0
+            },
+            "3-2": {
+              "NATIONAL": 30400.0,
+              "TERRITORIAL": 27740.0
+            },
+            "4": {
+              "NATIONAL": 27800.0,
+              "TERRITORIAL": 26140.0
+            }
+          }
+        },
+        "ICPEF": {
+          "code": "ICPEF",
+          "libelle": "Ingénieur en chef des ponts, des eaux et des forêts (2e grade)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 46100.0,
+              "TERRITORIAL": null
+            },
+            "2-1": {
+              "NATIONAL": 41800.0,
+              "TERRITORIAL": 40400.0
+            },
+            "2-2": {
+              "NATIONAL": 40200.0,
+              "TERRITORIAL": 36680.0
+            },
+            "3-1": {
+              "NATIONAL": 36900.0,
+              "TERRITORIAL": 33880.0
+            },
+            "3-2": {
+              "NATIONAL": 32800.0,
+              "TERRITORIAL": 30380.0
+            },
+            "4": {
+              "NATIONAL": 29000.0,
+              "TERRITORIAL": 27400.0
+            }
+          }
+        },
+        "IGPEF": {
+          "code": "IGPEF",
+          "libelle": "Ingénieur général des ponts, des eaux et des forêts (3e grade)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 50500.0,
+              "TERRITORIAL": null
+            },
+            "2-1": {
+              "NATIONAL": 46200.0,
+              "TERRITORIAL": 44200.0
+            },
+            "2-2": {
+              "NATIONAL": 42800.0,
+              "TERRITORIAL": 40180.0
+            },
+            "3-1": {
+              "NATIONAL": 36900.0,
+              "TERRITORIAL": 33880.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "dr_dra_differentiel_dn": "Complément différentiel ramenant l'IFSE des DR/DRA au socle DN de même grade et groupe"
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "ensemble_grades": {
+            "NATIONAL": {
+              "montant_enveloppe": 5000.0,
+              "montant_niveau3": 4550.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 5000.0,
+              "montant_niveau3": 4550.0
+            }
+          }
+        }
+      }
+    },
+    "AAAE_ATAE": {
+      "code": "AAAE_ATAE",
+      "libelle": "Adjoints administratifs et adjoints techniques des administrations de l'État",
+      "categorie": "C",
+      "source": "Note DGDR-DRH n° 2025-08 (Annexe VII & Annexe IX)",
+      "mode_ifse": "par_grade_groupe_service",
+      "groupes": [
+        "1",
+        "2"
+      ],
+      "services": [
+        "NATIONAL",
+        "TERRITORIAL"
+      ],
+      "grades": {
+        "C1": {
+          "code": "C1",
+          "libelle": "Adjoint administratif ou technique (C1)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 5915.0,
+              "TERRITORIAL": 5485.0
+            },
+            "2": {
+              "NATIONAL": 5605.0,
+              "TERRITORIAL": 5345.0
+            }
+          }
+        },
+        "C2": {
+          "code": "C2",
+          "libelle": "Adjoint administratif ou technique principal de 2e classe (C2)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 6265.0,
+              "TERRITORIAL": 5585.0
+            },
+            "2": {
+              "NATIONAL": 5955.0,
+              "TERRITORIAL": 5445.0
+            }
+          }
+        },
+        "C3": {
+          "code": "C3",
+          "libelle": "Adjoint administratif ou technique principal de 1re classe (C3)",
+          "niveau_cia": "ensemble_grades",
+          "ifse_annuel": {
+            "1": {
+              "NATIONAL": 6655.0,
+              "TERRITORIAL": 5745.0
+            }
+          }
+        }
+      },
+      "complements_annuels": {
+        "corse": 550.0,
+        "informatique": {
+          "agent_traitement": 2140.0,
+          "pupitreur": 4120.0
+        },
+        "idf_transitoire_avant_2021": {
+          "C1": 130.0,
+          "C2": 380.0,
+          "C3": 360.0
+        }
+      },
+      "cia": {
+        "mode": "par_service_et_niveau",
+        "niveaux": {
+          "ensemble_grades": {
+            "NATIONAL": {
+              "montant_enveloppe": 435.0,
+              "montant_niveau3": 396.0
+            },
+            "TERRITORIAL": {
+              "montant_enveloppe": 435.0,
+              "montant_niveau3": 396.0
+            }
+          }
+        }
+      }
+    }
+  }
+}
