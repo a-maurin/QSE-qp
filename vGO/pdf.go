@@ -261,7 +261,9 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	var totalPonctuelSoumisBrut float64
 	var fraisExoneresBrut float64
 	var isrFixe float64
+	var isrSujetion float64
 	var isrResults float64
+	var primeRisque float64
 
 	seenCodes := make(map[string]bool)
 
@@ -306,6 +308,12 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 				fraisExoneresBrut += valFloat
 			} else {
 				totalPrimesSoumisesBrut += valFloat
+				nameLower := strings.ToLower(prime.Name)
+				if strings.Contains(nameLower, "sujetion") || strings.Contains(nameLower, "sujétion") {
+					isrSujetion += valFloat
+				} else if strings.Contains(nameLower, "risque") {
+					primeRisque += valFloat
+				}
 				if prime.Exceptional {
 					totalPonctuelSoumisBrut += valFloat
 				}
@@ -351,9 +359,9 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	}
 
 	pointIndice := getPointIndice(dateKey)
-	resQSE := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut, sft)
-	resQSEHorsPonctuels := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut, sft)
-	resQSEFixe := CalculerNetQSEParAnnee(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut-isrResults, sft)
+	resQSE := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut, sft, config.Quotite)
+	resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut, sft, config.Quotite)
+	resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut-isrResults, sft, config.Quotite)
 
 	ponctuelSoumisNet := 0.0
 	if totalPonctuelSoumisBrut > 0 {
@@ -365,43 +373,28 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	}
 
 	var tibTE, primesTE, primesTEFixe, baseIfseTE, complTE, ciaTE float64
+	var echelonTitulaire int
+	var grilleNonVerifiee bool
 	var noteAlerte string
-	if tBrut > 0 {
-		inmQSE := int(math.Round(tBrut / pointIndice))
-		gradeTarget := config.TeGradeCible
-		if gradeTarget == "" || gradeTarget == "TE" {
-			gradeTarget = "B1"
+	if tBrut > 0 || strings.EqualFold(config.ModeComparaison, "ECHELON") {
+		tauxRem := TauxRemunerationQuotite(config.Quotite)
+		inmQSE := 0
+		if tBrut > 0 && pointIndice > 0 && tauxRem > 0 {
+			inmQSE = int(math.Round(tBrut / (pointIndice * tauxRem)))
 		}
-
-		cible, ok := lookupTEConfig(gradeTarget, inmQSE)
-		if ok {
-			tibTE = float64(cible.InmTE) * pointIndice
-			switch config.TeGroupeCible {
-			case 1:
-				baseIfseTE = cible.IfseG1
-			case 2:
-				baseIfseTE = cible.IfseG2
-			default:
-				baseIfseTE = cible.IfseG3
-			}
-
-			switch strings.ToUpper(config.TeComplement) {
-			case "IDF":
-				complTE = cible.ComplIDF
-			case "BMI":
-				complTE = cible.ComplBMI
-			default:
-				complTE = 0.0
-			}
+		profil, err := ResoudreProfilTitulaire(config, inmQSE, pointIndice)
+		if err == nil {
+			tibTE = profil.Tib
+			baseIfseTE = profil.IfseBase
+			complTE = profil.Complement
+			ciaTE = profil.CiaMensuel
+			echelonTitulaire = profil.Echelon
+			grilleNonVerifiee = profil.GrilleNonVerifiee
 		} else {
 			tibTE = tBrut
-			baseIfseTE = 1122.96
-			logAudit(fmt.Sprintf("Erreur: INM QSE %d introuvable dans toute la grille TE", inmQSE))
-			noteAlerte = fmt.Sprintf("Alerte: INM %d non répertorié", inmQSE)
+			logAudit(fmt.Sprintf("Erreur résolution profil titulaire (%s/%s, INM %d): %v", config.CorpsCible, config.GradeCible, inmQSE, err))
+			noteAlerte = fmt.Sprintf("Alerte: profil %s/%s (INM %d) non résolu", config.CorpsCible, config.GradeCible, inmQSE)
 		}
-
-		ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
-		ciaTE = ciaAnnuel / 12.0
 		primesTEFixe = baseIfseTE + complTE
 		primesTE = primesTEFixe + ciaTE
 	}
@@ -439,8 +432,10 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		MonthYear:               monthYear,
 		TraitementBrut:          tBrut,
 		IsrFixe:                 isrFixe,
+		IsrSujetion:             isrSujetion,
 		IsrResultats:            isrResults,
 		IsrResultatsNet:         isrResultatsNet,
+		PrimeRisque:             primeRisque,
 		Sft:                     sft,
 		Primes:                  round(totalPrimesSoumisesBrut - isrFixe - isrResults + fraisExoneresBrut),
 		FraisExoneres:           round(fraisExoneresBrut),
@@ -459,6 +454,10 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		NetFixeMensuel:          netFixeMensuel,
 		NoteCorrection:          noteCorrection,
 		NoteAlerte:              noteAlerte,
+		GrilleNonVerifiee:       grilleNonVerifiee,
+		CorpsCible:              config.CorpsCible,
+		GradeCible:              config.GradeCible,
+		EchelonTitulaire:        echelonTitulaire,
 		SimulatedNetQSE:         round(resQSE.NetAPayer + fraisExoneresBrut),
 		SimulatedNetTE:          round(resTE.NetAPayer),
 		SimulatedNetTEFixe:      round(resTEFixe.NetAPayer),

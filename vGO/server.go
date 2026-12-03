@@ -173,41 +173,35 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 		return allData
 	}
 
-	gradeTarget := config.TeGradeCible
-	if gradeTarget == "" || gradeTarget == "TE" {
-		gradeTarget = "B1"
-	}
-	ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
-	ciaMensuel := ciaAnnuel / 12.0
+	NormalizeConfig(&config)
+	tauxRem := TauxRemunerationQuotite(config.Quotite)
 
-	// 1. Recalculer TE sur toute la période réelle (jamais de contamination par SIM_INDICE)
+	// 1. Recalculer le comparatif titulaire sur toute la période réelle (jamais de contamination par SIM_INDICE)
 	for _, d := range allData {
-		if d.TraitementBrut > 0 && d.PointIndice > 0 {
+		if (d.TraitementBrut > 0 && d.PointIndice > 0) || strings.EqualFold(config.ModeComparaison, "ECHELON") {
 			annee := extractYear(d.Date)
-			inmQSE := int(math.Round(d.TraitementBrut / d.PointIndice))
-			cible, ok := lookupTEConfig(gradeTarget, inmQSE)
-			var tibTE, baseIfseTE, complTE float64
-			if ok {
-				tibTE = float64(cible.InmTE) * d.PointIndice
-				switch config.TeGroupeCible {
-				case 1:
-					baseIfseTE = cible.IfseG1
-				case 2:
-					baseIfseTE = cible.IfseG2
-				default:
-					baseIfseTE = cible.IfseG3
-				}
-				switch strings.ToUpper(config.TeComplement) {
-				case "IDF":
-					complTE = cible.ComplIDF
-				case "BMI":
-					complTE = cible.ComplBMI
-				default:
-					complTE = 0.0
-				}
+			pt := d.PointIndice
+			if pt <= 0 {
+				pt = getPointIndice(d.Date)
+			}
+			inmQSE := 0
+			if d.TraitementBrut > 0 && pt > 0 && tauxRem > 0 {
+				inmQSE = int(math.Round(d.TraitementBrut / (pt * tauxRem)))
+			}
+			profil, err := ResoudreProfilTitulaire(config, inmQSE, pt)
+			var tibTE, baseIfseTE, complTE, ciaMensuel float64
+			if err == nil {
+				tibTE = profil.Tib
+				baseIfseTE = profil.IfseBase
+				complTE = profil.Complement
+				ciaMensuel = profil.CiaMensuel
+				d.GrilleNonVerifiee = profil.GrilleNonVerifiee
+				d.CorpsCible = profil.Corps
+				d.GradeCible = profil.Grade
+				d.EchelonTitulaire = profil.Echelon
 			} else {
 				tibTE = d.TraitementBrut
-				baseIfseTE = 1122.96
+				ciaMensuel = CalculerCiaProfil(config) / 12.0
 			}
 
 			primesTEFixe := baseIfseTE + complTE
@@ -244,25 +238,21 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 		return &SimulationProspective{Active: false, Overrides: overrides}
 	}
 
+	NormalizeConfig(&config)
+	tauxRem := TauxRemunerationQuotite(config.Quotite)
 	lastReelCopy := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
 	projete := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
 
-	gradeTarget := config.TeGradeCible
-	if gradeTarget == "" || gradeTarget == "TE" {
-		gradeTarget = "B1"
-	}
-	ciaAnnuel := CalculerCiaAnnuel(config.TeCiaMode, config.TeCiaNiveauPoste, config.TeCiaNiveauPerf, config.TeCiaAnnuel)
-	ciaMensuel := ciaAnnuel / 12.0
 	annee := extractYear(projete.Date)
 	bareme := GetBaremeSocial(annee)
 
 	inmReel := 0
-	if lastReelCopy.PointIndice > 0 {
-		inmReel = int(math.Round(lastReelCopy.TraitementBrut / lastReelCopy.PointIndice))
+	if lastReelCopy.PointIndice > 0 && tauxRem > 0 {
+		inmReel = int(math.Round(lastReelCopy.TraitementBrut / (lastReelCopy.PointIndice * tauxRem)))
 	}
 	echelonTEReel := 0
-	if cReel, ok := lookupTEConfig(gradeTarget, inmReel); ok {
-		echelonTEReel = cReel.Echelon
+	if pReel, err := ResoudreProfilTitulaire(config, inmReel, lastReelCopy.PointIndice); err == nil {
+		echelonTEReel = pReel.Echelon
 	}
 
 	oldNetPaye := projete.NetPaye
@@ -276,7 +266,7 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	oldSFT := projete.Sft
 
 	if overrides.Indice != nil && *overrides.Indice > 0 {
-		projete.TraitementBrut = round(*overrides.Indice * projete.PointIndice)
+		projete.TraitementBrut = round(*overrides.Indice * projete.PointIndice * tauxRem)
 	}
 	if overrides.Sft != nil {
 		projete.Sft = *overrides.Sft
@@ -288,8 +278,8 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	newPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres
 	projete.BrutTotal = round(projete.TraitementBrut + projete.Sft + newPrimesSoumises + projete.FraisExoneres)
 
-	oldResQSE := CalculerNetQSEParAnnee(annee, oldTIB, oldPrimesSoumises, oldSFT)
-	newResQSE := CalculerNetQSEParAnnee(annee, projete.TraitementBrut, newPrimesSoumises, projete.Sft)
+	oldResQSE := CalculerNetQSEParAnneeEtQuotite(annee, oldTIB, oldPrimesSoumises, oldSFT, config.Quotite)
+	newResQSE := CalculerNetQSEParAnneeEtQuotite(annee, projete.TraitementBrut, newPrimesSoumises, projete.Sft, config.Quotite)
 	deltaNet := newResQSE.NetAPayer - oldResQSE.NetAPayer
 
 	oldNetAvantImpot := projete.NetAvantImpot
@@ -328,33 +318,20 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	projete.NetFixeMensuel = round(projete.NetFixeMensuel + deltaNet - (newSftNet - oldSftNet))
 
 	inmSimule := 0
-	if projete.PointIndice > 0 {
-		inmSimule = int(math.Round(projete.TraitementBrut / projete.PointIndice))
+	if projete.PointIndice > 0 && tauxRem > 0 {
+		inmSimule = int(math.Round(projete.TraitementBrut / (projete.PointIndice * tauxRem)))
 	}
 	echelonTESimule := 0
-	var tibTE, baseIfseTE, complTE float64
-	if cible, ok := lookupTEConfig(gradeTarget, inmSimule); ok {
-		echelonTESimule = cible.Echelon
-		tibTE = float64(cible.InmTE) * projete.PointIndice
-		switch config.TeGroupeCible {
-		case 1:
-			baseIfseTE = cible.IfseG1
-		case 2:
-			baseIfseTE = cible.IfseG2
-		default:
-			baseIfseTE = cible.IfseG3
-		}
-		switch strings.ToUpper(config.TeComplement) {
-		case "IDF":
-			complTE = cible.ComplIDF
-		case "BMI":
-			complTE = cible.ComplBMI
-		default:
-			complTE = 0.0
-		}
+	var tibTE, baseIfseTE, complTE, ciaMensuel float64
+	if pSim, err := ResoudreProfilTitulaire(config, inmSimule, projete.PointIndice); err == nil {
+		echelonTESimule = pSim.Echelon
+		tibTE = pSim.Tib
+		baseIfseTE = pSim.IfseBase
+		complTE = pSim.Complement
+		ciaMensuel = pSim.CiaMensuel
 	} else {
 		tibTE = projete.TraitementBrut
-		baseIfseTE = 1122.96
+		ciaMensuel = CalculerCiaProfil(config) / 12.0
 	}
 
 	primesTEFixe := baseIfseTE + complTE
@@ -438,7 +415,7 @@ func writeDashboardHTML(htmlContent string) {
 func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	allData := recalculateAllData(cachedRawData, config, overrides)
 	simProsp := computeSimulationProspective(allData, config, overrides)
-	depassement := CalculerJourDepassement(allData)
+	depassement := CalculerJourDepassementAvecConfig(allData, config)
 
 	jsonData, err := json.MarshalIndent(allData, "", "  ")
 	if err != nil {
@@ -599,8 +576,11 @@ func main() {
 
 	log.Println("=== Démarrage de QSE-qp (multiplateforme Windows / Linux) ===")
 
+	if err := loadReferentiels(); err != nil {
+		log.Fatalf("ERREUR CRITIQUE référentiels: %v", err)
+	}
 	if err := loadGrilleTE(); err != nil {
-		log.Fatalf("ERREUR CRITIQUE: %v", err)
+		log.Printf("AVERTISSEMENT grille_te.csv: %v", err)
 	}
 
 	var cleanupPoppler func()
@@ -687,7 +667,7 @@ func setupRouter() *http.ServeMux {
 
 		realData := recalculateAllData(cachedRawData, currentConfig, currentOverrides)
 		simProsp := computeSimulationProspective(realData, currentConfig, currentOverrides)
-		depassement := CalculerJourDepassement(realData)
+		depassement := CalculerJourDepassementAvecConfig(realData, currentConfig)
 
 		data := map[string]interface{}{
 			"config":                 currentConfig,
@@ -709,7 +689,16 @@ func setupRouter() *http.ServeMux {
 
 		var newCfg struct {
 			Etablissement      *string  `json:"etablissement"`
+			StatutAgent        *string  `json:"statut_agent"`
 			CategorieQSE       *string  `json:"categorie_qse"`
+			CorpsCible         *string  `json:"corps_cible"`
+			GradeCible         *string  `json:"grade_cible"`
+			GroupeCible        *string  `json:"groupe_cible"`
+			TypeService        *string  `json:"type_service"`
+			ModeComparaison    *string  `json:"mode_comparaison"`
+			EchelonCible       *int     `json:"echelon_cible"`
+			Quotite            *float64 `json:"quotite"`
+			ReformeMillesime   *string  `json:"reforme_millesime"`
 			Grade              *string  `json:"grade"`
 			Groupe             *int     `json:"groupe"`
 			Zone               *string  `json:"zone"`
@@ -744,14 +733,41 @@ func setupRouter() *http.ServeMux {
 		if newCfg.Etablissement != nil {
 			cfg.Etablissement = *newCfg.Etablissement
 		}
+		if newCfg.StatutAgent != nil {
+			cfg.StatutAgent = *newCfg.StatutAgent
+		}
 		if newCfg.CategorieQSE != nil {
 			cfg.CategorieQSE = *newCfg.CategorieQSE
 		}
-		if newCfg.Grade != nil {
-			cfg.TeGradeCible = *newCfg.Grade
+		if newCfg.CorpsCible != nil {
+			cfg.CorpsCible = *newCfg.CorpsCible
 		}
-		if newCfg.Groupe != nil {
+		if newCfg.GradeCible != nil {
+			cfg.GradeCible = *newCfg.GradeCible
+		} else if newCfg.Grade != nil {
+			cfg.TeGradeCible = *newCfg.Grade
+			cfg.GradeCible = *newCfg.Grade
+		}
+		if newCfg.GroupeCible != nil {
+			cfg.GroupeCible = NormalizeGroupeCible(*newCfg.GroupeCible)
+		} else if newCfg.Groupe != nil {
 			cfg.TeGroupeCible = *newCfg.Groupe
+			cfg.GroupeCible = fmt.Sprintf("G%d", *newCfg.Groupe)
+		}
+		if newCfg.TypeService != nil {
+			cfg.TypeService = *newCfg.TypeService
+		}
+		if newCfg.ModeComparaison != nil {
+			cfg.ModeComparaison = *newCfg.ModeComparaison
+		}
+		if newCfg.EchelonCible != nil {
+			cfg.EchelonCible = *newCfg.EchelonCible
+		}
+		if newCfg.Quotite != nil {
+			cfg.Quotite = *newCfg.Quotite
+		}
+		if newCfg.ReformeMillesime != nil {
+			cfg.ReformeMillesime = *newCfg.ReformeMillesime
 		}
 		if newCfg.Zone != nil {
 			cfg.TeComplement = *newCfg.Zone
@@ -774,17 +790,18 @@ func setupRouter() *http.ServeMux {
 		if newCfg.ReformeModulation != nil {
 			cfg.ReformeModulation = *newCfg.ReformeModulation
 		}
+		NormalizeConfig(&cfg)
 
 		if newCfg.ReformeHausseSocle != nil {
 			cfg.ReformeHausseSocle = *newCfg.ReformeHausseSocle
 		} else {
-			s, _, _, _ := CalculerReformeHausses(cfg.Etablissement, cfg.CategorieQSE, cfg.ReformePrimeRisque, cfg.ReformeModulation)
+			s, _, _, _ := CalculerReformeHaussesParMillesime(cfg.ReformeMillesime, cfg.Etablissement, cfg.CategorieQSE, cfg.ReformePrimeRisque, cfg.ReformeModulation)
 			cfg.ReformeHausseSocle = s
 		}
 		if newCfg.ReformeHausseVar != nil {
 			cfg.ReformeHausseVariable = *newCfg.ReformeHausseVar
 		} else {
-			_, v, _, _ := CalculerReformeHausses(cfg.Etablissement, cfg.CategorieQSE, cfg.ReformePrimeRisque, cfg.ReformeModulation)
+			_, v, _, _ := CalculerReformeHaussesParMillesime(cfg.ReformeMillesime, cfg.Etablissement, cfg.CategorieQSE, cfg.ReformePrimeRisque, cfg.ReformeModulation)
 			cfg.ReformeHausseVariable = v
 		}
 

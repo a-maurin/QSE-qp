@@ -34,7 +34,17 @@ type ManualCorrection struct {
 type AppConfig struct {
 	DownloadsDir          string                      `json:"downloads_dir"`
 	Etablissement         string                      `json:"etablissement"`
+	StatutAgent           string                      `json:"statut_agent"`
 	CategorieQSE          string                      `json:"categorie_qse"`
+	CorpsCible            string                      `json:"corps_cible"`
+	GradeCible            string                      `json:"grade_cible"`
+	GroupeCible           string                      `json:"groupe_cible"`
+	TypeService           string                      `json:"type_service"`
+	ModeComparaison       string                      `json:"mode_comparaison"`
+	EchelonCible          int                         `json:"echelon_cible"`
+	Quotite               float64                     `json:"quotite"`
+	ReformeMillesime      string                      `json:"reforme_millesime"`
+	GrilleNonVerifiee     bool                        `json:"grille_non_verifiee"`
 	TeGradeCible          string                      `json:"te_grade_cible"`
 	TeGroupeCible         int                         `json:"te_groupe_cible"`
 	TeComplement          string                      `json:"te_complement"`
@@ -62,8 +72,10 @@ type DashboardData struct {
 	MonthYear               string   `json:"month_year"`
 	TraitementBrut          float64  `json:"traitement_brut"`
 	IsrFixe                 float64  `json:"isr_fixe"`
+	IsrSujetion             float64  `json:"isr_sujetion,omitempty"`
 	IsrResultats            float64  `json:"isr_resultats"`
 	IsrResultatsNet         float64  `json:"isr_resultats_net"`
+	PrimeRisque             float64  `json:"prime_risque,omitempty"`
 	Sft                     float64  `json:"sft"`
 	Primes                  float64  `json:"primes"`
 	FraisExoneres           float64  `json:"frais_exoneres"`
@@ -83,6 +95,10 @@ type DashboardData struct {
 	NoteCorrection          string   `json:"note_correction,omitempty"`
 	NoteLissage             string   `json:"note_lissage,omitempty"`
 	NoteAlerte              string   `json:"note_alerte,omitempty"`
+	GrilleNonVerifiee       bool     `json:"grille_non_verifiee,omitempty"`
+	CorpsCible              string   `json:"corps_cible,omitempty"`
+	GradeCible              string   `json:"grade_cible,omitempty"`
+	EchelonTitulaire        int      `json:"echelon_titulaire,omitempty"`
 	SimulatedNetQSE         float64  `json:"simulated_net_qse"`
 	SimulatedNetTE          float64  `json:"simulated_net_te"`
 	SimulatedNetTEFixe      float64  `json:"simulated_net_te_fixe"`
@@ -167,10 +183,13 @@ type DepassementPeriode struct {
 }
 
 type JourDepassementReport struct {
-	AnneeCivile    *DepassementPeriode `json:"annee_civile,omitempty"`
-	DouzeMoisGliss *DepassementPeriode `json:"douze_mois_glissants,omitempty"`
-	GainNet820     float64             `json:"gain_net_820"`
-	GainNet3320    float64             `json:"gain_net_3320"`
+	AnneeCivile          *DepassementPeriode `json:"annee_civile,omitempty"`
+	DouzeMoisGliss       *DepassementPeriode `json:"douze_mois_glissants,omitempty"`
+	ReformeMillesime     string              `json:"reforme_millesime,omitempty"`
+	GainNetReformeBase   float64             `json:"gain_net_reforme_base"`
+	GainNetReformeRisque float64             `json:"gain_net_reforme_risque"`
+	GainNet820           float64             `json:"gain_net_820"`
+	GainNet3320          float64             `json:"gain_net_3320"`
 }
 
 type TEConfig struct {

@@ -140,13 +140,32 @@ func parseFloatSafe(val *float64) float64 {
 
 func ptr(f float64) *float64 { return &f }
 
-func CalculerNetQSEParAnnee(annee int, tib, primes, sft float64) ResultatCalcul {
+// TauxRemunerationQuotite retourne le coefficient statutaire de rémunération pour une quotité donnée.
+// En fonction publique : 80 % -> 6/7e (85,71 %), 90 % -> 32/35e (91,43 %), sinon taux facial.
+func TauxRemunerationQuotite(quotite float64) float64 {
+	if quotite <= 0 || quotite >= 100.0 {
+		return 1.0
+	}
+	if math.Abs(quotite-80.0) < 0.01 {
+		return 6.0 / 7.0
+	}
+	if math.Abs(quotite-90.0) < 0.01 {
+		return 32.0 / 35.0
+	}
+	return quotite / 100.0
+}
+
+func CalculerNetQSEParAnneeEtQuotite(annee int, tib, primes, sft, quotite float64) ResultatCalcul {
 	b := GetBaremeSocial(annee)
+	pmssProrata := b.PMSS
+	if quotite > 0 && quotite < 100.0 {
+		pmssProrata = b.PMSS * (quotite / 100.0)
+	}
 	brutHorsSFT := tib + primes
 	brutGlobal := brutHorsSFT + sft
 	assietteCSG := brutGlobal * b.AbattementFraisPro
-	partPlafonnee := math.Min(brutHorsSFT, b.PMSS)
-	partTrancheB := math.Max(0, brutHorsSFT-b.PMSS)
+	partPlafonnee := math.Min(brutHorsSFT, pmssProrata)
+	partTrancheB := math.Max(0, brutHorsSFT-pmssProrata)
 
 	csgD := assietteCSG * b.TauxCSGDeductible
 	csgND := assietteCSG * b.TauxCSGNonDeductible
@@ -158,6 +177,10 @@ func CalculerNetQSEParAnnee(annee int, tib, primes, sft float64) ResultatCalcul 
 
 	totalRetenues := csgD + csgND + crds + urssafPlaf + urssafDeplaf + ircantecA + ircantecB
 	return ResultatCalcul{BrutGlobal: brutGlobal, TotalRetenues: totalRetenues, NetAPayer: brutGlobal - totalRetenues}
+}
+
+func CalculerNetQSEParAnnee(annee int, tib, primes, sft float64) ResultatCalcul {
+	return CalculerNetQSEParAnneeEtQuotite(annee, tib, primes, sft, 100.0)
 }
 
 func CalculerNetQSE(tib, primes, sft float64) ResultatCalcul {
@@ -235,13 +258,46 @@ func CalculerCiaAnnuel(mode, poste string, perf int, custom float64) float64 {
 	return custom
 }
 
-func CalculerReformeHausses(etablissement, categorie string, primeRisqueActif bool, modulation float64) (float64, float64, float64, float64) {
-	item, ok := ReformeBaremes[categorie]
+func CalculerReformeHaussesParMillesime(millesime, etablissement, categorie string, primeRisqueActif bool, modulation float64) (float64, float64, float64, float64) {
+	ensureReferentielsLoaded()
+	catUpper := strings.ToUpper(strings.TrimSpace(categorie))
+	etabUpper := strings.ToUpper(strings.TrimSpace(etablissement))
+	isPnx := etabUpper == "PNX_CONSERVATOIRE" || etabUpper == "PNX" || etabUpper == "CONSERVATOIRE"
+
+	refMu.RLock()
+	q := qseRef
+	refMu.RUnlock()
+
+	if q != nil {
+		cat, ok := q.Categories[catUpper]
+		if !ok {
+			cat = q.Categories["B1"]
+		}
+		if millesime == "2026-11" {
+			socle := cat.Reforme202611.HausseSocleOFB
+			var primeRisque float64
+			if primeRisqueActif {
+				primeRisque = cat.Reforme202611.GainPrimeRisque
+			}
+			return socle, cat.Reforme202611.HaussePartVariable, primeRisque, modulation
+		}
+		socle := cat.Reforme202607.HausseSocleOFB
+		if isPnx {
+			socle = cat.Reforme202607.HausseSoclePNX
+		}
+		var primeRisque float64
+		if primeRisqueActif {
+			primeRisque = cat.Reforme202607.GainPrimeRisque
+		}
+		return socle, cat.Reforme202607.HaussePartVariable, primeRisque, modulation
+	}
+
+	item, ok := ReformeBaremes[catUpper]
 	if !ok {
 		item = ReformeBaremes["B1"]
 	}
 	socle := item.SocleOfb
-	if etablissement == "PNX_CONSERVATOIRE" || etablissement == "PNX" || etablissement == "CONSERVATOIRE" {
+	if isPnx {
 		socle = item.SoclePnx
 	}
 	var primeRisque float64
@@ -249,6 +305,220 @@ func CalculerReformeHausses(etablissement, categorie string, primeRisqueActif bo
 		primeRisque = item.PrimeRisque
 	}
 	return socle, item.PartVariable, primeRisque, modulation
+}
+
+func CalculerReformeHausses(etablissement, categorie string, primeRisqueActif bool, modulation float64) (float64, float64, float64, float64) {
+	return CalculerReformeHaussesParMillesime("2026-07", etablissement, categorie, primeRisqueActif, modulation)
+}
+
+type ProfilTitulaireResolu struct {
+	Corps             string
+	Grade             string
+	Groupe            string
+	TypeService       string
+	Echelon           int
+	InmTitulaire      int
+	Tib               float64
+	IfseBase          float64
+	Complement        float64
+	CiaMensuel        float64
+	CiaAnnuel         float64
+	GrilleNonVerifiee bool
+}
+
+func CalculerCiaProfil(cfg AppConfig) float64 {
+	NormalizeConfig(&cfg)
+	if cfg.TeCiaMode == "CUSTOM" {
+		return cfg.TeCiaAnnuel
+	}
+
+	var ciaAnnuel float64
+	if cfg.CorpsCible == "TE" || cfg.CorpsCible == "ATE" {
+		ciaAnnuel = CalculerCiaAnnuel("BAREME", cfg.TeCiaNiveauPoste, cfg.TeCiaNiveauPerf, cfg.TeCiaAnnuel)
+	} else {
+		ensureReferentielsLoaded()
+		refMu.RLock()
+		r := rifseepRef
+		refMu.RUnlock()
+		if r != nil {
+			if c, ok := r.Corps[cfg.CorpsCible]; ok {
+				if gr, ok := c.Grades[cfg.GradeCible]; ok {
+					if niv, ok := c.Cia.Niveaux[gr.NiveauCIA]; ok {
+						if srv, ok := niv[cfg.TypeService]; ok {
+							paliers := []float64{0.0, 0.5, 1.0, 1.25, 1.5}
+							perf := cfg.TeCiaNiveauPerf
+							if perf < 1 {
+								perf = 1
+							} else if perf > 5 {
+								perf = 5
+							}
+							ciaAnnuel = srv.MontantNiveau3 * paliers[perf-1]
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if cfg.Quotite > 0 && cfg.Quotite < 80.0 {
+		ciaAnnuel = ciaAnnuel * (cfg.Quotite / 100.0)
+	}
+	return ciaAnnuel
+}
+
+func resolveIfseServiceTable(ifseAnnuel map[string]map[string]*float64, groupeKey, service string) float64 {
+	candidates := []string{groupeKey}
+	switch groupeKey {
+	case "2":
+		candidates = append(candidates, "2-1", "2-2")
+	case "3":
+		candidates = append(candidates, "3-1", "3-2")
+	case "2-1":
+		candidates = append(candidates, "2", "2-2")
+	case "2-2":
+		candidates = append(candidates, "2", "2-1")
+	case "3-1":
+		candidates = append(candidates, "3", "3-2")
+	case "3-2":
+		candidates = append(candidates, "3", "3-1")
+	case "4":
+		candidates = append(candidates, "3-2", "3-1", "3")
+	}
+	candidates = append(candidates, "3", "3-2", "3-1", "2", "2-2", "2-1", "1")
+
+	otherService := "NATIONAL"
+	if service == "NATIONAL" {
+		otherService = "TERRITORIAL"
+	}
+
+	for _, k := range candidates {
+		if m, ok := ifseAnnuel[k]; ok {
+			if ptrVal, exists := m[service]; exists && ptrVal != nil {
+				return *ptrVal / 12.0
+			}
+			if ptrVal, exists := m[otherService]; exists && ptrVal != nil {
+				return *ptrVal / 12.0
+			}
+		}
+	}
+	return 0.0
+}
+
+func resolveIfseEchelonTable(echelonMap map[string]EchelonIfseMensuel, echelon int, groupeKey string) float64 {
+	echEntry, ok := echelonMap[strconv.Itoa(echelon)]
+	if !ok {
+		return 0.0
+	}
+	baseKey := groupeKey
+	if idx := strings.Index(baseKey, "-"); idx > 0 {
+		baseKey = baseKey[:idx]
+	}
+	for _, k := range []string{baseKey, "3", "2", "1"} {
+		if v, exists := echEntry.Groupes[k]; exists {
+			return v
+		}
+	}
+	return 0.0
+}
+
+func resolveComplementMensuel(c RifseepCorps, gr RifseepGrade, complement string) float64 {
+	comp := strings.ToUpper(strings.TrimSpace(complement))
+	if comp == "" || comp == "NONE" {
+		return 0.0
+	}
+	if len(gr.ComplementsMensuel) > 0 {
+		if v, ok := gr.ComplementsMensuel[comp]; ok {
+			return v
+		}
+	}
+	if len(c.ComplementsAnnuels) > 0 {
+		if comp == "CORSE" {
+			if v, ok := c.ComplementsAnnuels["corse"].(float64); ok {
+				return v / 12.0
+			}
+		}
+	}
+	return 0.0
+}
+
+// ResoudreProfilTitulaire calcule la rémunération titulaire de référence selon la grille indiciaire
+// et le barème RIFSEEP du corps/grade configuré, en appliquant la quotité de temps de travail.
+func ResoudreProfilTitulaire(cfg AppConfig, inmAgent int, pointIndice float64) (ProfilTitulaireResolu, error) {
+	NormalizeConfig(&cfg)
+	ensureReferentielsLoaded()
+
+	refMu.RLock()
+	gRef := grillesRef
+	rRef := rifseepRef
+	refMu.RUnlock()
+
+	if gRef == nil || rRef == nil {
+		return ProfilTitulaireResolu{}, fmt.Errorf("référentiels non chargés")
+	}
+
+	corpsGrille, ok := gRef.Corps[cfg.CorpsCible]
+	if !ok {
+		return ProfilTitulaireResolu{}, fmt.Errorf("corps inconnu: %s", cfg.CorpsCible)
+	}
+	gradeGrille, ok := corpsGrille.Grades[cfg.GradeCible]
+	if !ok || len(gradeGrille.Echelons) == 0 {
+		return ProfilTitulaireResolu{}, fmt.Errorf("grade inconnu pour %s: %s", cfg.CorpsCible, cfg.GradeCible)
+	}
+
+	var selected EchelonGrille
+	if cfg.ModeComparaison == "ECHELON" {
+		idx := cfg.EchelonCible - 1
+		if idx < 0 {
+			idx = 0
+		} else if idx >= len(gradeGrille.Echelons) {
+			idx = len(gradeGrille.Echelons) - 1
+		}
+		selected = gradeGrille.Echelons[idx]
+	} else {
+		selected = gradeGrille.Echelons[len(gradeGrille.Echelons)-1]
+		for _, ech := range gradeGrille.Echelons {
+			if ech.INM >= inmAgent {
+				selected = ech
+				break
+			}
+		}
+	}
+
+	tibTP := float64(selected.INM) * pointIndice
+	if selected.TraitementAnnuelBrut > 0 {
+		tibTP = selected.TraitementAnnuelBrut / 12.0
+	}
+
+	var ifseTP, complTP float64
+	groupeKey := groupeToJSONKey(cfg.GroupeCible)
+	if rCorps, ok := rRef.Corps[cfg.CorpsCible]; ok {
+		if rGrade, ok := rCorps.Grades[cfg.GradeCible]; ok {
+			if rCorps.ModeIfse == "par_grade_echelon_groupe" {
+				ifseTP = resolveIfseEchelonTable(rGrade.EchelonsMensuel, selected.Echelon, groupeKey)
+			} else {
+				ifseTP = resolveIfseServiceTable(rGrade.IfseAnnuel, groupeKey, cfg.TypeService)
+			}
+			complTP = resolveComplementMensuel(rCorps, rGrade, cfg.TeComplement)
+		}
+	}
+
+	tauxRem := TauxRemunerationQuotite(cfg.Quotite)
+	ciaAnnuel := CalculerCiaProfil(cfg)
+
+	return ProfilTitulaireResolu{
+		Corps:             cfg.CorpsCible,
+		Grade:             cfg.GradeCible,
+		Groupe:            cfg.GroupeCible,
+		TypeService:       cfg.TypeService,
+		Echelon:           selected.Echelon,
+		InmTitulaire:      selected.INM,
+		Tib:               tibTP * tauxRem,
+		IfseBase:          ifseTP * tauxRem,
+		Complement:        complTP * tauxRem,
+		CiaMensuel:        ciaAnnuel / 12.0,
+		CiaAnnuel:         ciaAnnuel,
+		GrilleNonVerifiee: !gradeGrille.Meta.Verifie100Pct,
+	}, nil
 }
 
 func loadGrilleTE() error {

@@ -170,8 +170,14 @@ func buildIndicateur(libelle string, qse, te float64, year int, workingDays []ti
 	}
 }
 
-func buildProjections(baseQSE, baseTE float64, year int, workingDays []time.Time, gainNet820, gainNet3320 float64) []DepassementProjection {
-	if baseTE <= 0 {
+type reformeScenario struct {
+	libelle     string
+	hausseBrute float64
+	gainNet     float64
+}
+
+func buildProjections(baseQSE, baseTE float64, year int, workingDays []time.Time, scenarios []reformeScenario) []DepassementProjection {
+	if baseTE <= 0 || len(scenarios) == 0 {
 		return nil
 	}
 	baseRatio := baseQSE / baseTE
@@ -179,15 +185,6 @@ func buildProjections(baseQSE, baseTE float64, year int, workingDays []time.Time
 	totalWD := float64(len(workingDays))
 	baseFreeCal := totalCal * (1.0 - math.Min(baseRatio, 1.0))
 	baseFreeWD := totalWD * (1.0 - math.Min(baseRatio, 1.0))
-
-	scenarios := []struct {
-		libelle     string
-		hausseBrute float64
-		gainNet     float64
-	}{
-		{"Réforme socle et variable (+820 € brut)", 820.0, gainNet820},
-		{"Réforme avec prime de risque (+3 320 € brut)", 3320.0, gainNet3320},
-	}
 
 	var out []DepassementProjection
 	for _, sc := range scenarios {
@@ -214,7 +211,7 @@ func buildProjections(baseQSE, baseTE float64, year int, workingDays []time.Time
 	return out
 }
 
-func computePeriode(titre, sousTitre string, items []*DashboardData, calYear int, wdPeriode int, gainNet820, gainNet3320 float64) *DepassementPeriode {
+func computePeriode(titre, sousTitre string, items []*DashboardData, calYear int, wdPeriode int, scenarios []reformeScenario) *DepassementPeriode {
 	if len(items) == 0 {
 		return nil
 	}
@@ -249,46 +246,63 @@ func computePeriode(titre, sousTitre string, items []*DashboardData, calYear int
 		BrutGlobal:         buildIndicateur("Brut global", qseBrut, teBrut, calYear, wdCal),
 		NetReel:            buildIndicateur("Net réel", qseNetReel, teNet, calYear, wdCal),
 		NetRecurrentSym:    buildIndicateur("Net récurrent symétrique", qseNetRec, teNet, calYear, wdCal),
-		ProjectionsNetReel: buildProjections(qseNetReel, teNet, calYear, wdCal, gainNet820, gainNet3320),
-		ProjectionsNetRec:  buildProjections(qseNetRec, teNet, calYear, wdCal, gainNet820, gainNet3320),
+		ProjectionsNetReel: buildProjections(qseNetReel, teNet, calYear, wdCal, scenarios),
+		ProjectionsNetRec:  buildProjections(qseNetRec, teNet, calYear, wdCal, scenarios),
 	}
 }
 
-// CalculerJourDepassement calcule le rapport du « Jour du dépassement salarial »
-// exclusivement à partir des données réelles consolidées (hors simulation prospective).
-func CalculerJourDepassement(allData []*DashboardData) *JourDepassementReport {
+// CalculerJourDepassementAvecConfig calcule le rapport du « Jour du dépassement salarial »
+// à partir des données réelles consolidées et du profil configuré (QSE multi-catégories ou hors QSE).
+func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfig) *JourDepassementReport {
 	if len(allData) == 0 {
 		return nil
 	}
+	NormalizeConfig(&config)
 
-	// Tri chronologique défensif
 	sorted := make([]*DashboardData, len(allData))
 	copy(sorted, allData)
 	sort.Slice(sorted, func(i, j int) bool {
 		return sorted[i].Date < sorted[j].Date
 	})
 
-	// Calcul des gains nets annuels de la revalorisation du 16 juillet 2026 (barème 2026)
-	// basé sur la structure mensuelle du dernier mois réel
 	last := sorted[len(sorted)-1]
-	tibRef := last.TraitementBrut
-	primesRef := last.IsrFixe
-	sftRef := last.Sft
-	if tibRef <= 0 {
-		tibRef = 2028.18
-		primesRef = 456.67
-		sftRef = 77.71
+	var scenarios []reformeScenario
+	var gainNetBase, gainNetRisque float64
+
+	if config.StatutAgent == "QSE" {
+		socleH, varH, gainRisque, _ := CalculerReformeHaussesParMillesime(config.ReformeMillesime, config.Etablissement, config.CategorieQSE, true, 0.0)
+		hausseBase := socleH + varH
+		hausseRisque := hausseBase + gainRisque
+
+		tibRef := last.TraitementBrut
+		primesRef := last.IsrFixe + last.IsrSujetion + last.PrimeRisque
+		sftRef := last.Sft
+		baseNet2026 := CalculerNetQSEParAnneeEtQuotite(2026, tibRef, primesRef, sftRef, config.Quotite).NetAPayer
+		gainNetBase = (CalculerNetQSEParAnneeEtQuotite(2026, tibRef, primesRef+hausseBase/12.0, sftRef, config.Quotite).NetAPayer - baseNet2026) * 12.0
+
+		scenarios = append(scenarios, reformeScenario{
+			libelle:     fmt.Sprintf("Réforme socle et variable (+%.0f € brut)", hausseBase),
+			hausseBrute: hausseBase,
+			gainNet:     gainNetBase,
+		})
+		if gainRisque > 0 {
+			gainNetRisque = (CalculerNetQSEParAnneeEtQuotite(2026, tibRef, primesRef+hausseRisque/12.0, sftRef, config.Quotite).NetAPayer - baseNet2026) * 12.0
+			scenarios = append(scenarios, reformeScenario{
+				libelle:     fmt.Sprintf("Réforme avec prime de risque (+%.0f € brut)", hausseRisque),
+				hausseBrute: hausseRisque,
+				gainNet:     gainNetRisque,
+			})
+		}
 	}
-	baseNet2026 := CalculerNetQSEParAnnee(2026, tibRef, primesRef, sftRef).NetAPayer
-	gainNet820 := (CalculerNetQSEParAnnee(2026, tibRef, primesRef+820.0/12.0, sftRef).NetAPayer - baseNet2026) * 12.0
-	gainNet3320 := (CalculerNetQSEParAnnee(2026, tibRef, primesRef+3320.0/12.0, sftRef).NetAPayer - baseNet2026) * 12.0
 
 	report := &JourDepassementReport{
-		GainNet820:  round(gainNet820),
-		GainNet3320: round(gainNet3320),
+		ReformeMillesime:     config.ReformeMillesime,
+		GainNetReformeBase:   round(gainNetBase),
+		GainNetReformeRisque: round(gainNetRisque),
+		GainNet820:           round(gainNetBase),
+		GainNet3320:          round(gainNetRisque),
 	}
 
-	// 1. Dernière année civile complète (12 mois de janvier à décembre)
 	byYear := make(map[int][]*DashboardData)
 	for _, d := range sorted {
 		y := extractYear(d.Date)
@@ -307,12 +321,10 @@ func CalculerJourDepassement(allData []*DashboardData) *JourDepassementReport {
 			byYear[latestFullYear],
 			latestFullYear,
 			0,
-			gainNet820,
-			gainNet3320,
+			scenarios,
 		)
 	}
 
-	// 2. Fenêtre des 12 derniers mois glissants réels (strictement hors SIM_INDICE)
 	if len(sorted) >= 12 {
 		last12 := sorted[len(sorted)-12:]
 		firstDateStr := last12[0].Date
@@ -331,10 +343,14 @@ func CalculerJourDepassement(allData []*DashboardData) *JourDepassementReport {
 			last12,
 			calYear,
 			wdPeriode,
-			gainNet820,
-			gainNet3320,
+			scenarios,
 		)
 	}
 
 	return report
+}
+
+// CalculerJourDepassement conserve la signature v0.1.1 avec le profil par défaut (QSE B1 / TE).
+func CalculerJourDepassement(allData []*DashboardData) *JourDepassementReport {
+	return CalculerJourDepassementAvecConfig(allData, defaultAppConfig())
 }
