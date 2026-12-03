@@ -2,7 +2,13 @@
 
 ## Présentation générale
 
-QSE-qp est un outil autonome d'analyse et de projection des bulletins de paie issus de l'espace ENSAP. Il est destiné aux agents sous Quasi-Statut de l'Environnement (QSE) et permet d'évaluer l'évolution des rémunérations nettes, de simuler l'impact d'une titularisation dans le corps des Techniciens de l'Environnement (TE) de la fonction publique d'État, et de mesurer le pouvoir d'achat en euros constants à l'aide des indices d'inflation de l'INSEE.
+QSE-qp est un outil autonome d'analyse et de projection des bulletins de paie issus de l'espace ENSAP. Conçu à l'origine pour les agents sous Quasi-Statut de l'Environnement (QSE), la version **v0.2** s'adresse désormais à l'ensemble des agents contractuels de l'OFB :
+
+- **Toutes les catégories du Quasi-Statut Environnement** (`C1`, `C2`, `B1`, `B2`, `A1`, `A2`, `A+1`, `A+2`), avec comparaison au choix parmi **9 corps titulaires** (30 grades vérifiés sur le référentiel de référence CISIRH juillet 2026) : `TE`, `ATE`, `TSDD`, `SACDD`, `IAE`, `ITPE`, `AAE`, `IPEF` et `AAAE/ATAE`.
+- **Les contractuels de droit commun** (décret n° 86-83) et les **contrats de projet**, y compris en rémunération « tout indiciaire » sans ISR grâce au mode de comparaison manuel par **échelon cible**.
+- **La prise en compte des temps partiels** selon les règles statutaires en vigueur (`80 %` rémunéré `6/7e`, `90 %` rémunéré `32/35e`, proratisation du PMSS et maintien intégral du CIA à partir de 80 %).
+
+Le tableau de bord permet de suivre l'évolution des rémunérations nettes, de simuler l'écart face à un corps titulaire équivalent, d'estimer l'effet des projets de réforme QSE et de mesurer le pouvoir d'achat en euros constants à l'aide des indices d'inflation de l'INSEE.
 
 **Aucune connaissance en informatique ou en programmation n'est nécessaire pour l'utiliser.** L'ensemble des traitements est exécuté localement sur votre ordinateur : aucune donnée personnelle issue de vos bulletins de paie n'est envoyée sur internet.
 
@@ -84,32 +90,44 @@ Une fois l'installation effectuée, la mise à jour prend quelques secondes :
 
 ---
 
+## Choisir sa configuration selon son statut
+
+Le profil actif se règle directement depuis le bouton **Paramétrage** du tableau de bord (ou dans `vGO/config.txt`, en vous inspirant de `vGO/config.txt.dist`) :
+
+- **Agent QSE B1 comparé au corps TE (profil par défaut)** : statut `QSE`, catégorie `B1`, corps cible `TE` (`B1`, groupe `G3`, mode `INM`), réforme QSE réglée sur le cadrage actualisé `2026-11` (bascule possible sur les propositions initiales `2026-07`).
+- **Agent QSE A1 comparé au corps IAE** : statut `QSE`, catégorie `A1`, corps cible `IAE` (`IAE`, service `TERRITORIAL` groupe `G4` ou `NATIONAL` groupe `G3-2`, mode `INM`). En catégorie A et A+, la prime de risque de 3 600 €/an étant déjà perçue dans le QSE actuel, la simulation n'ajoute pas de second scénario de prime de risque.
+- **Contrat de projet (ou décret 86-83) rémunéré « tout indiciaire »** : statut `CONTRAT_PROJET` (ou `DECRET_86_83`), corps cible adapté (par exemple `AAE` ou `ITPE`), mode de comparaison `ECHELON` avec sélection de l'échelon cible. Les cartes et projections propres à la réforme QSE sont alors masquées automatiquement.
+
+Les référentiels de barèmes (`grilles_indiciaires.json`, `rifseep_ofb.json` et `qse_referentiel.json`) sont embarqués directement dans l'exécutable pour une autonomie totale. Ils sont également fournis dans `vGO/data/` (et dans `data/` au sein du pack) : toute modification locale de ces fichiers est prise en compte au lancement sans avoir à recompiler le programme.
+
 ## Moteur de calcul et règles de paie
 
-Les calculs s'appuient sur une historisation annuelle des barèmes statutaires et des taux de cotisations (millésimes 2024 à 2026) afin d'appliquer à chaque bulletin le régime social en vigueur à sa date d'émission. Le moteur intègre également le calcul natif du « Jour du dépassement salarial » face au comparateur titulaire TE.
+Les calculs s'appuient sur une historisation annuelle des barèmes statutaires et des taux de cotisations (millésimes 2024 à 2026) afin d'appliquer à chaque bulletin le régime social en vigueur à sa date d'émission. Le moteur intègre également le calcul natif du « Jour du dépassement salarial » face au corps titulaire sélectionné.
 
-### Régime contractuel QSE
+### Régime contractuel (QSE, décret 86-83 et contrats de projet)
 
-- Traitement indiciaire brut (TIB) : produit de l'indice majoré par la valeur unitaire du point d'indice de la fonction publique.
+- Traitement indiciaire brut (TIB) : produit de l'indice majoré par la valeur unitaire du point d'indice de la fonction publique, ajusté selon la quotité de temps de travail (`6/7e` à 80 %, `32/35e` à 90 %, prorata direct en dessous de 80 %).
 - Brut global : somme du traitement indiciaire brut et des primes ou indemnités.
 - CSG et CRDS : prélèvement de 9,70 % (dont 6,80 % de CSG déductible, 2,40 % de CSG non déductible et 0,50 % de CRDS) assis sur 98,25 % du brut global au titre de l'abattement pour frais professionnels.
-- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (PMSS annuel), majorée de 0,40 % sur l'intégralité du traitement brut.
-- Retraite complémentaire IRCANTEC : prélèvement historisé sur la tranche A (2,80 % jusqu'en 2025, 2,84 % à compter du 1er janvier 2026 sur l'assiette inférieure ou égale au PMSS) et de 7,06 % sur la tranche B (assiette excédant le PMSS).
+- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (PMSS annuel, proratisé en cas de temps partiel), majorée de 0,40 % sur l'intégralité du traitement brut.
+- Retraite complémentaire IRCANTEC : prélèvement historisé sur la tranche A (`2,80 %` en 2024–2025, `2,84 %` à compter du 1er janvier 2026 sur l'assiette inférieure ou égale au PMSS) et sur la tranche B (`6,95 %` en 2024–2025, `7,06 %` à compter du 1er janvier 2026 sur l'assiette excédant le PMSS).
+- Projections de réforme QSE : deux millésimes sont sélectionnables pour les agents QSE (`2026-11` par défaut correspondant au cadrage actualisé de novembre 2026, et `2026-07` en option pour les propositions initiales de juillet 2026).
 
-### Simulation titulaire TE
+### Simulation titulaire (9 corps FPE)
 
-La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titulaire de l'État :
+La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titulaire de l'État pour le corps et le grade cibles choisis (`TE`, `ATE`, `TSDD`, `SACDD`, `IAE`, `ITPE`, `AAE`, `IPEF`, `AAAE/ATAE`) :
 
-- Brut global : traitement indiciaire brut, primes (RIFSEEP) et nouvelle bonification indiciaire (NBI) éventuelle.
+- Brut global : traitement indiciaire brut (y compris chevrons hors-échelle `HEA` pour les grades concernés), primes (RIFSEEP) et nouvelle bonification indiciaire (NBI) éventuelle.
+- Régimes RIFSEEP et CIA : application de la note de gestion `2022-23` pour les corps `TE` et `ATE` (IFSE mensuelle par grade, échelon et groupe, et barème CIA par poste et performance) et de la note de gestion `2025-08` pour les autres corps (IFSE annuelle par grade, groupe et type de service `Territorial` ou `National`, et CIA par niveau de corps). Le CIA est maintenu intégralement dès 80 % de quotité et proratisé uniquement en dessous de 80 %.
 - CSG et CRDS : taux identique de 9,70 % appliqué sur 98,25 % du brut global.
 - Pension civile : retenue pour pension civile de 11,10 % assise exclusivement sur le traitement indiciaire brut et la NBI. Les primes et indemnités ne sont pas assujetties à la pension civile.
-- Retraite additionnelle de la fonction publique (RAFP) : cotisation salariale de 5,00 % prélevée sur le montant des primes, avec une assiette maximale plafonnée à 20 % du traitement indiciaire brut. Ce plafonnement de l'assiette indemnitaire constitue l'écart structurel de rémunération nette entre le régime contractuel QSE et le régime titulaire TE à niveau de brut équivalent.
+- Retraite additionnelle de la fonction publique (RAFP) : cotisation salariale de 5,00 % prélevée sur le montant des primes, avec une assiette maximale plafonnée à 20 % du traitement indiciaire brut. Ce plafonnement de l'assiette indemnitaire constitue l'écart structurel de rémunération nette entre le régime contractuel et le régime titulaire à niveau de brut équivalent.
 
 ### Indicateurs de pouvoir d'achat et lissage
 
 - Correction de l'inflation : rapprochement de chaque période de paie avec la série chronologique de l'indice des prix à la consommation (IPC hors tabac, ensemble des ménages) publiée par l'INSEE, permettant la conversion des montants nominaux en euros constants.
 - Lissage sur 12 mois : afin de neutraliser la distorsion introduite par les versements indemnitaires non récurrents ou les régularisations de fin d'année, l'indicateur d'évolution du salaire net compare la moyenne glissante des 12 derniers mois à celle des 12 premiers mois observés.
-- Jour du dépassement salarial : calcul natif en jours calendaires et en jours ouvrés (hors week-ends et jours fériés légaux français) de la date à partir de laquelle l'agent contractuel QSE perçoit une rémunération cumulée inférieure à celle d'un titulaire TE à indice équivalent, sur la dernière année civile complète et sur les 12 derniers mois glissants réels (strictement isolés de la simulation prospective).
+- Jour du dépassement salarial : calcul natif en jours calendaires et en jours ouvrés (hors week-ends et jours fériés légaux français) de la date à partir de laquelle l'agent contractuel perçoit une rémunération cumulée inférieure à celle du fonctionnaire titulaire équivalent, sur la dernière année civile complète et sur les 12 derniers mois glissants réels (strictement isolés de la simulation prospective).
 
 ## Paramétrage et diagnostic
 
@@ -126,10 +144,11 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 ### Organisation du code source dans le répertoire vGO
 
-- `payroll.go` : fonctions de calcul des cotisations salariales QSE (barèmes sociaux historisés), simulation indiciaire du corps TE et application des barèmes d'avancement.
+- `payroll.go` : fonctions de calcul des cotisations salariales contractuelles (barèmes sociaux et IRCANTEC A/B historisés), solveur unifié multi-corps FPE, gestion des temps partiels et application des barèmes de réforme QSE.
+- `referentiel.go` et `data/*.json` : chargement des trois référentiels JSON (`grilles_indiciaires.json`, `rifseep_ofb.json`, `qse_referentiel.json`) embarqués dans le binaire et surchargeables localement.
 - `depassement.go` : calcul natif du « Jour du dépassement salarial » (jours fériés légaux français, jours ouvrés, dates calendaires et ouvrées sur l'année civile complète et les 12 mois glissants réels).
 - `pdf.go` : extraction de texte à partir des fichiers PDF, détection des rubriques de paie et normalisation des périodes.
-- `server.go` : serveur HTTP local, routage des requêtes de l'interface et intégration des données dans `template.html`.
+- `server.go` : serveur HTTP local, routage des requêtes de l'interface et injection des données et référentiels JSON dans `template.html`.
 - `config.go` : lecture et écriture des paramètres du fichier `config.txt`.
 - `types.go` : définition des structures de données (bulletins, indices INSEE, paramètres de simulation).
 
@@ -146,7 +165,8 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 - Empaquetage universel de distribution :
   - Sous Windows : exécuter `create_pack.bat`.
   - Sous Linux : exécuter `./create_pack.sh`.
-  Ces scripts compilent les deux exécutables Windows et Linux sans symboles de débogage (`-ldflags "-s -w"`), assemblent les ressources (`template.html`, `grille_te.csv`, scripts de lancement) et génèrent l'archive autonome `QSE-qp_pack.zip`.
+  Ces scripts compilent les deux exécutables Windows et Linux sans symboles de débogage (`-ldflags "-s -w"`), assemblent les ressources (`template.html`, `grille_te.csv`, `data/*.json`, scripts de lancement) et génèrent l'archive autonome `QSE-qp_pack.zip`.
+- Maintenance des grilles indiciaires (réservé aux développeurs, non inclus dans le pack) : le script `scripts/sync_cisirh.py` permet de resynchroniser à la demande `vGO/data/grilles_indiciaires.json` depuis l'open data CISIRH publié sur `data.gouv.fr` (`python3 scripts/sync_cisirh.py --dry-run` pour contrôler les écarts sans écrire).
 
 ## Licence et mentions légales
 
