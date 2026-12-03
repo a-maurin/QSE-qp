@@ -1601,8 +1601,8 @@
                         </div>
                     </div>
                     <div class="donut-column" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 200px;">
-                        <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: #ec4899;">
-                            Équivalent Fonctionnaire (TE)</div>
+                        <div id="breakdown-te-title" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: #ec4899;">
+                            Équivalent Titulaire</div>
                         <div id="breakdown-te-info"
                             style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem; text-align: center; line-height: 1.4;">
                             Cliquez sur le graphique principal.
@@ -1738,8 +1738,8 @@
                             <th>Net Social</th>
                             <th>Impôt à la Source</th>
                             <th>Net Payé</th>
-                            <th>TE Brut Base</th>
-                            <th>TE Indem. Brut</th>
+                            <th id="th-te-brut">Titulaire Brut Base</th>
+                            <th id="th-te-indem">Titulaire Indem. Brut</th>
                             <th>SMIC Net</th>
                             <th>Indice IPC (Base 2025)</th>
                             <th>Index Pouvoir d'Achat</th>
@@ -1847,6 +1847,11 @@
 
         initTheme();
 
+        function parseNumOr(raw, fallback) {
+            const v = parseFloat(raw);
+            return Number.isFinite(v) ? v : fallback;
+        }
+
         const CONFIG = {
             ETABLISSEMENT: "{{ETABLISSEMENT}}" || "OFB",
             STATUT_AGENT: "{{STATUT_AGENT}}" || "QSE",
@@ -1857,7 +1862,7 @@
             TYPE_SERVICE: "{{TYPE_SERVICE}}" || "TERRITORIAL",
             MODE_COMPARAISON: "{{MODE_COMPARAISON}}" || "INM",
             ECHELON_CIBLE: parseInt("{{ECHELON_CIBLE}}") || 1,
-            QUOTITE: parseFloat("{{QUOTITE}}") || 100.0,
+            QUOTITE: parseNumOr("{{QUOTITE}}", 100.0),
             REFORME_MILLESIME: "{{REFORME_MILLESIME}}" || "2026-11",
             GRILLE_NON_VERIFIEE: "{{GRILLE_NON_VERIFIEE}}" === "true",
             TE_GRADE_CIBLE: "{{TE_GRADE_CIBLE}}",
@@ -1866,13 +1871,13 @@
             TE_CIA_MODE: "{{TE_CIA_MODE}}",
             TE_CIA_NIVEAU_POSTE: "{{TE_CIA_NIVEAU_POSTE}}",
             TE_CIA_NIVEAU_PERF: parseInt("{{TE_CIA_NIVEAU_PERF}}") || 3,
-            TE_TAUX_NET: parseFloat("{{TE_TAUX_NET}}") || 0.8144,
-            TE_CIA_ANNUEL: parseFloat("{{TE_CIA_ANNUEL}}") || 200.0,
+            TE_TAUX_NET: parseNumOr("{{TE_TAUX_NET}}", 0.8144),
+            TE_CIA_ANNUEL: parseNumOr("{{TE_CIA_ANNUEL}}", 200.0),
             EXCLURE_SFT: "{{EXCLURE_SFT}}" === "true",
-            REFORME_HAUSSE_SOCLE: parseFloat("{{REFORME_HAUSSE_SOCLE}}") || 1445.0,
-            REFORME_HAUSSE_VARIABLE: parseFloat("{{REFORME_HAUSSE_VARIABLE}}") || 275.0,
+            REFORME_HAUSSE_SOCLE: parseNumOr("{{REFORME_HAUSSE_SOCLE}}", 1445.0),
+            REFORME_HAUSSE_VARIABLE: parseNumOr("{{REFORME_HAUSSE_VARIABLE}}", 275.0),
             REFORME_PRIME_RISQUE: "{{REFORME_PRIME_RISQUE}}" === "true",
-            REFORME_MODULATION: parseFloat("{{REFORME_MODULATION}}") || 0.0,
+            REFORME_MODULATION: parseNumOr("{{REFORME_MODULATION}}", 0.0),
             SIM_INDICE: "{{SIM_INDICE}}",
             SIM_SFT: "{{SIM_SFT}}",
             SIM_ISR: "{{SIM_ISR}}",
@@ -1924,8 +1929,8 @@
         // Embedded JSON data parsed from fiches/ (100% bulletins réels, source unique de vérité avec data.json)
         const rawData = [{{ RAW_DATA }}];
         const GRILLE_TE_DATA = {{GRILLE_TE_JSON}} || {};
-        const SIMULATION_PROSPECTIVE = {{SIMULATION_PROSPECTIVE_JSON}} || { active: false };
-        const JOUR_DEPASSEMENT = {{JOUR_DEPASSEMENT_JSON}} || null;
+        let SIMULATION_PROSPECTIVE = {{SIMULATION_PROSPECTIVE_JSON}} || { active: false };
+        let JOUR_DEPASSEMENT = {{JOUR_DEPASSEMENT_JSON}} || null;
         const originalRawData = JSON.parse(JSON.stringify(rawData));
 
         // Sécurité locale : jeton CSRF de session et échappement HTML
@@ -2371,12 +2376,9 @@
 
         function getTeComparableNet(d) {
             if (!d) return 0;
-            let teNet = d.simulated_net_te || 0;
-            if (excludePrimes) {
-                const ciaNet = (d.simulated_cia_te || 0) * (CONFIG.TE_TAUX_NET || 0.8144);
-                teNet = Math.max(0, teNet - ciaNet);
-            }
-            return teNet;
+            // Symétrie stricte : net_recurrent_symetrique inclut l'ISR part résultats (variable)
+            // face à simulated_net_te qui inclut le CIA (variable) calculé au barème exact.
+            return d.simulated_net_te || 0;
         }
 
         function toggleSmooth3M() {
@@ -2452,15 +2454,29 @@
                 };
             }
             const r = cat.reforme_2026_11 || cat.reforme_2026_07;
+            const socle11 = (isPnx && r.hausse_socle_pnx > 0) ? r.hausse_socle_pnx : (r.hausse_socle_ofb || 0);
             return {
-                socle: r.hausse_socle_ofb || 0,
+                socle: socle11,
                 variable: r.hausse_part_variable || 0,
                 gainRisque: cfg.REFORME_PRIME_RISQUE ? (r.gain_prime_risque || 0) : 0,
                 primeRisqueActuelle: r.prime_risque_actuelle || 0,
                 primeRisqueReforme: r.prime_risque_reforme || 0,
                 gainRisquePotentiel: r.gain_prime_risque || 0,
-                modulation: mod
+                modulation: mod,
+                pnxFallbackOfb: isPnx && millesime === '2026-11' && !(r.hausse_socle_pnx > 0)
             };
+        }
+
+        function proratiserHaussesReforme_JS(ref, quotite) {
+            const q = parseNumOr(quotite, 100.0);
+            const tauxRem = tauxRemunerationQuotite_JS(q);
+            const varProrata = (q > 0 && q < 80.0) ? ref.variable * (q / 100.0) : ref.variable;
+            return Object.assign({}, ref, {
+                socle: ref.socle * tauxRem,
+                variable: varProrata,
+                gainRisque: ref.gainRisque * tauxRem,
+                modulation: ref.modulation * tauxRem
+            });
         }
 
         function calculerCiaProfil_JS(cfg) {
@@ -2545,9 +2561,12 @@
                 }
             }
 
-            const tibTP = (selected.traitement_annuel_brut && selected.traitement_annuel_brut > 0)
+            let tibTP = (selected.traitement_annuel_brut && selected.traitement_annuel_brut > 0)
                 ? (selected.traitement_annuel_brut / 12.0)
                 : (selected.inm * pointIndice);
+            if (!(selected.traitement_annuel_brut > 0) && pointIndice >= 4.92 && selected.inm > 0 && selected.inm <= 370 && tibTP < 1823.03) {
+                tibTP = 1823.03;
+            }
 
             let ifseTP = 0;
             let complTP = 0;
@@ -2605,7 +2624,7 @@
             const assietteCSG = brutGlobal * rates.abattement;
             const assiettePension = tib + nbi;
             const plafondRAFP = tib * 0.20;
-            const assietteRAFP = Math.min(primes, plafondRAFP);
+            const assietteRAFP = Math.min(primes + sft, plafondRAFP);
 
             const csgD = assietteCSG * rates.csgD;
             const csgND = assietteCSG * rates.csgND;
@@ -2679,15 +2698,13 @@
             const ciaMode = document.getElementById('cfg-te-cia-mode')?.value || CONFIG.TE_CIA_MODE || 'BAREME';
             const ciaPoste = document.getElementById('cfg-te-cia-poste')?.value || CONFIG.TE_CIA_NIVEAU_POSTE || 'D';
             const ciaPerf = parseInt(document.getElementById('cfg-te-cia-perf')?.value) || CONFIG.TE_CIA_NIVEAU_PERF || 3;
-            const ciaCustom = parseFloat(document.getElementById('cfg-te-cia-custom')?.value) || CONFIG.TE_CIA_ANNUEL || 200;
+            const ciaCustomRaw = document.getElementById('cfg-te-cia-custom')?.value;
+            const ciaCustom = (ciaCustomRaw !== undefined && ciaCustomRaw !== '') ? parseNumOr(ciaCustomRaw, CONFIG.TE_CIA_ANNUEL) : parseNumOr(CONFIG.TE_CIA_ANNUEL, 200);
 
-            const simSftVal = parseFloat(document.getElementById('sim-sft')?.value);
-            const simIsrVal = parseFloat(document.getElementById('sim-isr')?.value);
-            const simTauxVal = parseFloat(document.getElementById('sim-taux')?.value);
-            const simScope = document.getElementById('sim-scope')?.value || 'last';
-
-            const advPointIndice = parseFloat(document.getElementById('adv-point-indice')?.value) || null;
-            const advPmss = parseFloat(document.getElementById('adv-pmss')?.value) || 4005.00;
+            const advPointRaw = parseFloat(document.getElementById('adv-point-indice')?.value);
+            const advPointIndice = (Number.isFinite(advPointRaw) && advPointRaw > 0) ? advPointRaw : null;
+            const advPmssRaw = parseFloat(document.getElementById('adv-pmss')?.value);
+            const advPmss = (Number.isFinite(advPmssRaw) && advPmssRaw > 0) ? advPmssRaw : null;
 
             CONFIG.STATUT_AGENT = statut;
             CONFIG.ETABLISSEMENT = etab;
@@ -2757,8 +2774,10 @@
             }
             CONFIG.GRILLE_NON_VERIFIEE = grilleNonVerifiee;
 
-            const hasOverrides = !isNaN(simSftVal) || !isNaN(simIsrVal) || !isNaN(simTauxVal) || advPointIndice !== null;
-            if (hasOverrides) {
+            // Seule une hypothèse globale de point d'indice ou de PMSS (paramètres avancés) est projetée en direct ;
+            // les SIM_INDICE / SIM_SFT / SIM_ISR / SIM_TAUX_PAS restent strictement isolés dans SIMULATION_PROSPECTIVE (parité Go).
+            if (advPointIndice !== null || advPmss !== null) {
+                const simScope = document.getElementById('sim-scope')?.value || 'last';
                 const targetIndices = simScope === 'all'
                     ? rawData.map((_, idx) => idx)
                     : [rawData.length - 1];
@@ -2766,61 +2785,61 @@
                 targetIndices.forEach(idx => {
                     const d = rawData[idx];
                     const ptIndice = advPointIndice || d.point_indice || 4.92278;
-                    const oldNetPaye = d.net_paye;
-                    const oldSftNet = CONFIG.EXCLURE_SFT ? (d.sft || 0) * (1.0 - 0.097 * 0.9825) : 0;
                     const oldTIB = d.traitement_brut;
-                    const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0);
+                    const fraisExo = d.frais_exoneres || 0;
+                    const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo;
                     const oldSFT = d.sft || 0;
 
                     if (advPointIndice !== null && d.point_indice > 0 && tauxRem > 0) {
                         const inm = Math.round(d.traitement_brut / (d.point_indice * tauxRem));
-                        d.traitement_brut = inm * advPointIndice * tauxRem;
+                        d.traitement_brut = Math.round(inm * advPointIndice * tauxRem * 100) / 100;
                     }
-                    if (!isNaN(simSftVal)) d.sft = simSftVal;
-                    if (!isNaN(simIsrVal)) d.isr_fixe = simIsrVal;
 
-                    const newTotalPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0);
-                    d.brut_total = Math.round((d.traitement_brut + d.sft + newTotalPrimes) * 100) / 100;
+                    const newTotalPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo;
+                    d.brut_total = Math.round((d.traitement_brut + d.sft + newTotalPrimes + fraisExo) * 100) / 100;
 
                     const anneeMois = parseInt((d.date || '2026').slice(0, 4)) || 2026;
                     const baseRates = getBaremeSocial_JS(anneeMois);
-                    const customRates = Object.assign({}, baseRates, { pmss: advPmss || baseRates.pmss });
-                    const oldResQSE = calculerNetQSE_JS(oldTIB, oldPrimes, oldSFT, customRates, quotite);
+                    const customRates = advPmss !== null ? Object.assign({}, baseRates, { pmss: advPmss }) : baseRates;
+                    const oldResQSE = calculerNetQSE_JS(oldTIB, oldPrimes, oldSFT, baseRates, quotite);
                     const newResQSE = calculerNetQSE_JS(d.traitement_brut, newTotalPrimes, d.sft, customRates, quotite);
                     const deltaNet = newResQSE.netAPayer - oldResQSE.netAPayer;
 
                     const oldNetAvant = (d.net_avant_impot && d.net_avant_impot > 0) ? d.net_avant_impot : (d.net_paye || 0);
-                    d.net_avant_impot = oldNetAvant + deltaNet;
-                    d.net_social = ((d.net_social && d.net_social > 0) ? d.net_social : oldNetAvant) + deltaNet;
-                    d.simulated_net_qse = Math.round(newResQSE.netAPayer * 100) / 100;
+                    d.net_avant_impot = Math.round((oldNetAvant + deltaNet) * 100) / 100;
+                    d.net_social = Math.round((((d.net_social && d.net_social > 0) ? d.net_social : oldNetAvant) + deltaNet) * 100) / 100;
+                    d.simulated_net_qse = Math.round((newResQSE.netAPayer + fraisExo) * 100) / 100;
 
-                    if (!isNaN(simTauxVal)) {
-                        d.impot_source = d.net_avant_impot * (simTauxVal / 100.0);
-                    } else if (oldNetAvant > 0) {
+                    if (oldNetAvant > 0) {
                         const rate = (d.impot_source || 0) / oldNetAvant;
-                        d.impot_source = d.net_avant_impot * rate;
+                        d.impot_source = Math.round(d.net_avant_impot * rate * 100) / 100;
                     }
 
                     d.net_paye = Math.round((d.net_avant_impot - (d.impot_source || 0)) * 100) / 100;
-                    const newSftNet = CONFIG.EXCLURE_SFT ? (d.sft || 0) * (1.0 - 0.097 * 0.9825) : 0;
-                    d.net_recurrent = Math.round(((d.net_recurrent || d.net_paye) + (d.net_paye - oldNetPaye) - (newSftNet - oldSftNet)) * 100) / 100;
+                    const baseRec = (d.net_recurrent_symetrique && d.net_recurrent_symetrique > 0) ? d.net_recurrent_symetrique : (d.net_recurrent || d.net_avant_impot);
+                    d.net_recurrent_symetrique = Math.round((baseRec + deltaNet) * 100) / 100;
+                    d.net_recurrent = d.net_recurrent_symetrique;
+                    d.net_fixe_mensuel = Math.round(((d.net_fixe_mensuel || baseRec) + deltaNet) * 100) / 100;
 
                     const inmSim = (d.traitement_brut > 0 && ptIndice > 0 && tauxRem > 0)
                         ? Math.round(d.traitement_brut / (ptIndice * tauxRem))
                         : 0;
                     const pSim = resoudreProfilTitulaire_JS(CONFIG, inmSim, ptIndice);
                     if (pSim) {
-                        const primesSimTE = pSim.ifseBase + pSim.complement + pSim.ciaMensuel;
+                        const primesSimTEFixe = pSim.ifseBase + pSim.complement;
+                        const primesSimTE = primesSimTEFixe + pSim.ciaMensuel;
                         const sftSimTE = CONFIG.EXCLURE_SFT ? 0 : d.sft;
                         const resSimTE = calculerNetTE_JS(pSim.tib, primesSimTE, sftSimTE, 0);
+                        const resSimTEFixe = calculerNetTE_JS(pSim.tib, primesSimTEFixe, sftSimTE, 0);
                         d.simulated_net_te = Math.round(resSimTE.netAPayer * 100) / 100;
+                        d.simulated_net_te_fixe = Math.round(resSimTEFixe.netAPayer * 100) / 100;
                         d.simulated_brut_base_te = Math.round(pSim.tib * 100) / 100;
                         d.simulated_indemnitaire_te = Math.round(primesSimTE * 100) / 100;
                         d.simulated_ifse_te = Math.round(pSim.ifseBase * 100) / 100;
                         d.simulated_compl_te = Math.round(pSim.complement * 100) / 100;
                         d.simulated_cia_te = Math.round(pSim.ciaMensuel * 100) / 100;
                     }
-                    d.note_correction = "Valeurs simulées (Paramétrage live).";
+                    d.note_correction = "Hypothèse avancée (Paramétrage live).";
                 });
             }
 
@@ -2864,10 +2883,10 @@
 
             let reformeRowHtml = '';
             if (showReforme) {
-                const ref = calculerReformeHausses_JS(CONFIG);
+                const ref = proratiserHaussesReforme_JS(calculerReformeHausses_JS(CONFIG), CONFIG.QUOTITE);
                 const hausseBruteAnnuelle = ref.socle + ref.variable + ref.gainRisque + ref.modulation;
                 const hausseBruteMensuelle = hausseBruteAnnuelle / 12;
-                const primesActuelles = (last.primes || 0) + (last.isr_fixe || 0) + (last.isr_resultats || 0);
+                const primesActuelles = (last.primes || 0) + (last.isr_fixe || 0) + (last.isr_resultats || 0) - (last.frais_exoneres || 0);
                 const netAvantReforme = calculerNetQSE_JS(last.traitement_brut, primesActuelles, sftVal, null, CONFIG.QUOTITE).netAPayer;
                 const netApresReforme = calculerNetQSE_JS(last.traitement_brut, primesActuelles + hausseBruteMensuelle, sftVal, null, CONFIG.QUOTITE).netAPayer;
                 const gainNetMensuelReforme = netApresReforme - netAvantReforme;
@@ -3080,10 +3099,10 @@
                 if (cardReforme) cardReforme.style.display = '';
                 const currentSalaryFiscal = getContractuelNetFiscal(lastData);
                 const currentTib = lastData.traitement_brut || 0;
-                const currentPrimes = (lastData.primes || 0) + (lastData.isr_fixe || 0) + (lastData.isr_resultats || 0);
+                const currentPrimes = (lastData.primes || 0) + (lastData.isr_fixe || 0) + (lastData.isr_resultats || 0) - (lastData.frais_exoneres || 0);
                 const sftVal = CONFIG.EXCLURE_SFT ? 0 : (lastData.sft || 0);
 
-                const refH = calculerReformeHausses_JS(CONFIG);
+                const refH = proratiserHaussesReforme_JS(calculerReformeHausses_JS(CONFIG), CONFIG.QUOTITE);
                 const hausseBruteAnnuelleTotale = refH.socle + refH.variable + refH.gainRisque + refH.modulation;
                 const hausseBruteMensuelle = hausseBruteAnnuelleTotale / 12;
                 const netAvantReforme = calculerNetQSE_JS(currentTib, currentPrimes, sftVal, null, CONFIG.QUOTITE).netAPayer;
@@ -3133,6 +3152,12 @@
             const baseRefData = getBase100Data();
             const baseSalary = baseRefData ? getSalary(baseRefData) : 0;
 
+            const corpsTag = CONFIG.CORPS_CIBLE || 'Titulaire';
+            const thTeBrut = document.getElementById('th-te-brut');
+            const thTeIndem = document.getElementById('th-te-indem');
+            if (thTeBrut) thTeBrut.textContent = `${corpsTag} Brut Base`;
+            if (thTeIndem) thTeIndem.textContent = `${corpsTag} Indem. Brut`;
+
             activeData.forEach(d => {
                 const tr = document.createElement('tr');
                 const isExcluded = isMonthExcluded(d.date);
@@ -3147,7 +3172,7 @@
                 const pwrIndex = (isFinite(pwrRaw) && !isNaN(pwrRaw)) ? pwrRaw : null;
 
                 const safeDate = /^\d{4}-\d{2}$/.test(String(d.date || '')) ? d.date : '';
-                const teDetailsTitle = escapeHTML(`Détail TE: TIB ${d.simulated_brut_base_te || 0} € | IFSE Socle: ${d.simulated_ifse_te || 0} € | Complément: ${d.simulated_compl_te || 0} € | CIA: ${d.simulated_cia_te || 0} €`);
+                const teDetailsTitle = escapeHTML(`Détail ${corpsTag}: TIB ${d.simulated_brut_base_te || 0} € | IFSE Socle: ${d.simulated_ifse_te || 0} € | Complément: ${d.simulated_compl_te || 0} € | CIA: ${d.simulated_cia_te || 0} €`);
                 const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${escapeHTML(d.note_alerte)}</span>` : '';
                 const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${escapeHTML(d.note_correction)}</span>` : '';
                 const maskedBadge = isExcluded ? `<span style="font-size:0.72rem; color:var(--text-secondary); background:rgba(156,163,175,0.2); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:6px;" title="Ce mois est masqué des graphiques et des indicateurs clés">🚫 Masqué</span>` : '';
@@ -3354,6 +3379,9 @@
                 );
             }
 
+            const bdTeTitle = document.getElementById('breakdown-te-title');
+            if (bdTeTitle) bdTeTitle.textContent = `Équivalent ${getTitulaireLabel(true)}`;
+
             document.getElementById('breakdown-te-info').innerHTML = `
             <strong>Brut : ${teTotalBrut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong><br>
             <span style="color: #ec4899">Net Estimé : ${teNetPaye.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</span>
@@ -3362,10 +3390,14 @@
 
         function handleChartClick(e, elements) {
             if (elements && elements.length > 0) {
-                const idx = elements[0].index;
-                const sel = document.getElementById('breakdown-month-select');
-                if (sel) sel.value = idx;
-                updateBreakdown(idx);
+                const active = getActiveData();
+                const clicked = active[elements[0].index];
+                const rawIdx = clicked ? rawData.findIndex(item => item.date === clicked.date) : -1;
+                if (rawIdx >= 0) {
+                    const sel = document.getElementById('breakdown-month-select');
+                    if (sel) sel.value = rawIdx;
+                    updateBreakdown(rawIdx);
+                }
             }
         }
 
@@ -4222,28 +4254,29 @@
     </div>
 
     <script>
-        const grilleTE = {
-            353: 'TE Ech 1', 359: 'TE Ech 2', 364: 'TE Ech 3', 374: 'TE Ech 4', 386: 'TE Ech 5',
-            395: 'TE Ech 6', 413: 'TE Ech 7', 430: 'TE Ech 8', 445: 'TE Ech 9', 463: 'TE Ech 10',
-            485: 'TE Ech 11', 503: 'TE Ech 12', 533: 'TE Ech 13'
-        };
-
         const simIndiceInput = document.getElementById('sim-indice');
         const simEchelonHint = document.getElementById('sim-echelon-hint');
 
         if (simIndiceInput) {
             simIndiceInput.addEventListener('input', (e) => {
                 const val = parseInt(e.target.value);
-                if (!val) {
+                if (!val || val <= 0) {
                     simEchelonHint.textContent = 'Détection automatique active (valeur issue du bulletin).';
                     simEchelonHint.style.color = 'var(--text-muted)';
                     return;
                 }
-                simEchelonHint.style.color = '#10b981';
-                if (grilleTE[val]) {
-                    simEchelonHint.textContent = `Correspondance indicative : ${grilleTE[val]}`;
+                const previewCfg = Object.assign({}, CONFIG, {
+                    CORPS_CIBLE: document.getElementById('cfg-corps-cible')?.value || CONFIG.CORPS_CIBLE,
+                    GRADE_CIBLE: document.getElementById('cfg-grade-cible')?.value || CONFIG.GRADE_CIBLE,
+                    MODE_COMPARAISON: 'INM'
+                });
+                const p = resoudreProfilTitulaire_JS(previewCfg, val, 4.92278);
+                if (p) {
+                    simEchelonHint.style.color = '#10b981';
+                    simEchelonHint.textContent = `Reclassement ${p.corps} / ${p.grade} : échelon ${p.echelon} (IM ${p.inm})`;
                 } else {
-                    simEchelonHint.textContent = `Pas de correspondance exacte en TE classe normale.`;
+                    simEchelonHint.style.color = 'var(--text-muted)';
+                    simEchelonHint.textContent = `Aucune correspondance trouvée pour le corps ${previewCfg.CORPS_CIBLE}.`;
                 }
             });
         }
@@ -4346,15 +4379,25 @@
 
         function populateComplementsCible(selectedCompl) {
             const corps = document.getElementById('cfg-corps-cible')?.value || CONFIG.CORPS_CIBLE || 'TE';
+            const grade = document.getElementById('cfg-grade-cible')?.value || CONFIG.GRADE_CIBLE || 'B1';
             const sel = document.getElementById('cfg-te-complement');
             if (!sel) return;
             const rCorps = RIFSEEP_OFB?.corps?.[corps];
+            const rGrade = rCorps?.grades?.[grade];
+            const labelsMap = {
+                IDF: 'Île-de-France (IDF)',
+                BMI: "Brigade mobile d'intervention (BMI)",
+                GUYANE: 'Guyane',
+                REFERENT_THEMATIQUE: 'Référent thématique départemental'
+            };
             const opts = [{ value: 'NONE', label: 'Aucun' }];
-            if (corps === 'TE' || corps === 'ATE') {
-                opts.push({ value: 'IDF', label: 'Île-de-France (IDF)' });
-                opts.push({ value: 'BMI', label: 'Brigade mobile d\'intervention (BMI)' });
-                opts.push({ value: 'GUYANE', label: 'Guyane' });
-                opts.push({ value: 'REFERENT_THEMATIQUE', label: 'Référent thématique départemental' });
+            if (rGrade?.complements_mensuel && Object.keys(rGrade.complements_mensuel).length > 0) {
+                Object.keys(rGrade.complements_mensuel).forEach(k => {
+                    const key = k.toUpperCase();
+                    if (key !== 'NONE') {
+                        opts.push({ value: key, label: labelsMap[key] || key });
+                    }
+                });
             } else if (rCorps?.complements_annuels && typeof rCorps.complements_annuels.corse === 'number') {
                 opts.push({ value: 'CORSE', label: `Corse (+${rCorps.complements_annuels.corse} €/an)` });
             }
@@ -4412,6 +4455,7 @@
 
         function onGradeCibleChange() {
             populateGroupesCible();
+            populateComplementsCible();
             populateEchelonsCible();
             updateCiaPreviewUI();
         }
@@ -4458,7 +4502,9 @@
                 REFORME_PRIME_RISQUE: document.getElementById('cfg-reforme-risque')?.checked || false,
                 REFORME_MODULATION: parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0
             };
-            const ref = calculerReformeHausses_JS(tmpCfg);
+            const refRaw = calculerReformeHausses_JS(tmpCfg);
+            const quotiteCourante = parseNumOr(document.getElementById('cfg-quotite')?.value, CONFIG.QUOTITE || 100.0);
+            const ref = proratiserHaussesReforme_JS(refRaw, quotiteCourante);
             if (risqueNoteEl) {
                 if (ref.primeRisqueActuelle > 0 && ref.gainRisquePotentiel === 0) {
                     risqueNoteEl.style.display = 'block';
@@ -4471,10 +4517,11 @@
             const mensuelBrut = totalBrut / 12;
 
             if (previewEl) {
-                previewEl.innerHTML = `<strong>Hausse annuelle estimée :</strong> +${totalBrut.toLocaleString('fr-FR')} €/an brut (+${mensuelBrut.toFixed(1)} €/mois)<br>` +
-                    `<span style="font-size:0.75rem; color:var(--text-secondary);">Socle : +${ref.socle} € | Variable : +${ref.variable} €` +
-                    (ref.gainRisque > 0 ? ` | Risque : +${ref.gainRisque} €` : '') +
-                    (ref.modulation > 0 ? ` | Mod. : +${ref.modulation} €` : '') + `</span>`;
+                const pnxNote = ref.pnxFallbackOfb ? '<br><span style="font-size:0.72rem; color:#f59e0b;">Note : le cadrage 2026-11 publie uniquement les montants OFB (appliqués par défaut).</span>' : '';
+                previewEl.innerHTML = `<strong>Hausse annuelle estimée :</strong> +${totalBrut.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} €/an brut (+${mensuelBrut.toFixed(1)} €/mois)<br>` +
+                    `<span style="font-size:0.75rem; color:var(--text-secondary);">Socle : +${ref.socle.toFixed(0)} € | Variable : +${ref.variable.toFixed(0)} €` +
+                    (ref.gainRisque > 0 ? ` | Risque : +${ref.gainRisque.toFixed(0)} €` : '') +
+                    (ref.modulation > 0 ? ` | Mod. : +${ref.modulation.toFixed(0)} €` : '') + `</span>${pnxNote}`;
             }
         }
 
@@ -4518,7 +4565,16 @@
                 if (selMill && CONFIG.REFORME_MILLESIME) selMill.value = CONFIG.REFORME_MILLESIME;
                 if (chkRisque) chkRisque.checked = !!CONFIG.REFORME_PRIME_RISQUE;
                 if (inpMod) inpMod.value = CONFIG.REFORME_MODULATION || 0;
-                if (selQuotite) selQuotite.value = String(Math.round(CONFIG.QUOTITE || 100));
+                if (selQuotite) {
+                    const qVal = String(Math.round(CONFIG.QUOTITE || 100));
+                    if (!Array.from(selQuotite.options).some(o => o.value === qVal)) {
+                        const opt = document.createElement('option');
+                        opt.value = qVal;
+                        opt.textContent = `${qVal} % (personnalisé)`;
+                        selQuotite.appendChild(opt);
+                    }
+                    selQuotite.value = qVal;
+                }
                 if (selService && CONFIG.TYPE_SERVICE) selService.value = CONFIG.TYPE_SERVICE;
                 if (selModeComp && CONFIG.MODE_COMPARAISON) selModeComp.value = CONFIG.MODE_COMPARAISON;
 
@@ -4534,7 +4590,7 @@
                 if (selCiaMode && CONFIG.TE_CIA_MODE) selCiaMode.value = CONFIG.TE_CIA_MODE;
                 if (selCiaPoste && CONFIG.TE_CIA_NIVEAU_POSTE) selCiaPoste.value = CONFIG.TE_CIA_NIVEAU_POSTE;
                 if (selCiaPerf && CONFIG.TE_CIA_NIVEAU_PERF) selCiaPerf.value = CONFIG.TE_CIA_NIVEAU_PERF;
-                if (inpCiaCustom && CONFIG.TE_CIA_ANNUEL) inpCiaCustom.value = CONFIG.TE_CIA_ANNUEL;
+                if (inpCiaCustom && Number.isFinite(CONFIG.TE_CIA_ANNUEL)) inpCiaCustom.value = CONFIG.TE_CIA_ANNUEL;
 
                 const inpIndice = document.getElementById('sim-indice');
                 const inpSft = document.getElementById('sim-sft');
@@ -4635,7 +4691,7 @@
                 cia_mode: document.getElementById('cfg-te-cia-mode')?.value || 'BAREME',
                 cia_poste: document.getElementById('cfg-te-cia-poste')?.value || 'D',
                 cia_perf: parseInt(document.getElementById('cfg-te-cia-perf')?.value) || 3,
-                cia_custom: parseFloat(document.getElementById('cfg-te-cia-custom')?.value) || 200.0
+                cia_custom: parseNumOr(document.getElementById('cfg-te-cia-custom')?.value, 200.0)
             };
             cfgPayload.sim_indice = (indiceVal && !isNaN(parseFloat(indiceVal)) && parseFloat(indiceVal) > 0) ? parseFloat(indiceVal) : null;
             cfgPayload.sim_sft = (sftVal && !isNaN(parseFloat(sftVal)) && parseFloat(sftVal) >= 0) ? parseFloat(sftVal) : null;
@@ -4654,6 +4710,13 @@
                     body: JSON.stringify(cfgPayload)
                 });
                 if (res.ok) {
+                    const srvData = await res.json().catch(() => null);
+                    if (srvData) {
+                        if (srvData.simulation_prospective !== undefined) SIMULATION_PROSPECTIVE = srvData.simulation_prospective;
+                        if (srvData.jour_depassement !== undefined) JOUR_DEPASSEMENT = srvData.jour_depassement;
+                        renderSimulationProspective();
+                        renderJourDepassement();
+                    }
                     if (ind) ind.innerText = "💾 Paramètres enregistrés sur disque";
                 }
             } catch (err) {
@@ -4686,12 +4749,20 @@
                 localStorage.removeItem('qse_sim_config');
             } catch (e) {}
 
+            SIMULATION_PROSPECTIVE = { active: false };
             try {
-                await fetch('/api/config', {
+                const res = await fetch('/api/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify({ clear_overrides: true })
                 });
+                if (res.ok) {
+                    const srvData = await res.json().catch(() => null);
+                    if (srvData) {
+                        if (srvData.simulation_prospective !== undefined) SIMULATION_PROSPECTIVE = srvData.simulation_prospective;
+                        if (srvData.jour_depassement !== undefined) JOUR_DEPASSEMENT = srvData.jour_depassement;
+                    }
+                }
             } catch (err) {}
 
             recalculateAll_JS();
@@ -4709,6 +4780,8 @@
                 });
                 if (res.ok) {
                     const data = await res.json();
+                    if (data.simulation_prospective !== undefined) SIMULATION_PROSPECTIVE = data.simulation_prospective;
+                    if (data.jour_depassement !== undefined) JOUR_DEPASSEMENT = data.jour_depassement;
                     if (data.rawData && data.rawData.length > 0) {
                         rawData.length = 0;
                         originalRawData.length = 0;
@@ -4716,6 +4789,17 @@
                             rawData.push(item);
                             originalRawData.push(Object.assign({}, item));
                         });
+                        const bdSel = document.getElementById('breakdown-month-select');
+                        if (bdSel) {
+                            bdSel.innerHTML = '';
+                            rawData.forEach((item, idx) => {
+                                const opt = document.createElement('option');
+                                opt.value = idx;
+                                opt.textContent = item.month_year;
+                                bdSel.appendChild(opt);
+                            });
+                            bdSel.value = rawData.length - 1;
+                        }
                         populateStartPointDropdown();
                         recalculateAll_JS();
                         alert(`Actualisation réussie : ${data.imported} nouveau(x) bulletin(s) importé(s), ${data.total} au total.`);
@@ -4777,11 +4861,26 @@
             if (!isNaN(netSocial)) payload.correction_net_social = netSocial;
 
             try {
-                await fetch('/api/config', {
+                const res = await fetch('/api/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify(payload)
                 });
+                if (res.ok) {
+                    const srvData = await res.json().catch(() => null);
+                    if (srvData) {
+                        if (srvData.rawData && srvData.rawData.length > 0) {
+                            rawData.length = 0;
+                            originalRawData.length = 0;
+                            srvData.rawData.forEach(item => {
+                                rawData.push(item);
+                                originalRawData.push(Object.assign({}, item));
+                            });
+                        }
+                        if (srvData.simulation_prospective !== undefined) SIMULATION_PROSPECTIVE = srvData.simulation_prospective;
+                        if (srvData.jour_depassement !== undefined) JOUR_DEPASSEMENT = srvData.jour_depassement;
+                    }
+                }
             } catch (err) {}
 
             document.getElementById('correction-modal').style.display = 'none';
@@ -4796,7 +4895,7 @@
             if (orig) orig.note_correction = '';
 
             try {
-                await fetch('/api/config', {
+                const res = await fetch('/api/config', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify({
@@ -4804,6 +4903,21 @@
                         delete_correction: true
                     })
                 });
+                if (res.ok) {
+                    const srvData = await res.json().catch(() => null);
+                    if (srvData) {
+                        if (srvData.rawData && srvData.rawData.length > 0) {
+                            rawData.length = 0;
+                            originalRawData.length = 0;
+                            srvData.rawData.forEach(item => {
+                                rawData.push(item);
+                                originalRawData.push(Object.assign({}, item));
+                            });
+                        }
+                        if (srvData.simulation_prospective !== undefined) SIMULATION_PROSPECTIVE = srvData.simulation_prospective;
+                        if (srvData.jour_depassement !== undefined) JOUR_DEPASSEMENT = srvData.jour_depassement;
+                    }
+                }
             } catch (err) {}
 
             document.getElementById('correction-modal').style.display = 'none';

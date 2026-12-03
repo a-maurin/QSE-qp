@@ -1104,17 +1104,25 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 		currentConfig = cfg
 
 		syncData := recalculateAllData(cachedRawData, cfg, currentOverrides)
+		simProsp := computeSimulationProspective(syncData, cfg, currentOverrides)
+		depassement := CalculerJourDepassementAvecConfig(syncData, cfg)
 		syncHTML, htmlErr := generateHTML(cachedRawData, cfg, currentOverrides)
 		writeConsolidatedDataJSON(syncData)
 		if htmlErr == nil {
 			writeDashboardHTML(syncHTML)
 		}
+		rawSnap := deepCopyData(syncData)
 
 		configMu.Unlock()
 		logAudit("Mise à jour des paramètres Salarié & Réforme QSE")
 
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"status":                 "ok",
+			"rawData":                rawSnap,
+			"simulation_prospective": simProsp,
+			"jour_depassement":       depassement,
+		})
 	})
 
 	mux.HandleFunc("/api/recalculate", func(w http.ResponseWriter, r *http.Request) {
@@ -1145,6 +1153,8 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 		cachedRawData = loadAllPDFs(activePdfDir, cfg)
 
 		syncData := recalculateAllData(cachedRawData, cfg, ovr)
+		simProsp := computeSimulationProspective(syncData, cfg, ovr)
+		depassement := CalculerJourDepassementAvecConfig(syncData, cfg)
 		syncHTML, htmlErr := generateHTML(cachedRawData, cfg, ovr)
 		writeConsolidatedDataJSON(syncData)
 		if htmlErr == nil {
@@ -1158,10 +1168,12 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"status":   "ok",
-			"imported": imported,
-			"total":    total,
-			"rawData":  rawSnap,
+			"status":                 "ok",
+			"imported":               imported,
+			"total":                  total,
+			"rawData":                rawSnap,
+			"simulation_prospective": simProsp,
+			"jour_depassement":       depassement,
 		})
 	})
 
