@@ -16,14 +16,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QSE : les inégalités face au coût de la vie</title>
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Press+Start+2P&display=swap"
-        rel="stylesheet">
     <style>
         .logo-pixel-neon {
-            font-family: 'Press Start 2P', monospace;
+            font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
             font-size: 2rem;
             color: #f8fafc;
             text-transform: uppercase;
@@ -1425,7 +1420,7 @@
                     📥 Actualiser les bulletins
                 </button>
                 <button
-                    onclick="fetch('/api/shutdown', {method: 'POST'}).then(() => { window.open('', '_self', ''); window.close(); })"
+                    onclick="fetch('/api/shutdown', {method: 'POST', headers: {'X-QSE-Token': CSRF_TOKEN}}).then(() => { window.open('', '_self', ''); window.close(); })"
                     class="btn btn-danger"
                     style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
                     🛑 Arrêter le serveur
@@ -1776,10 +1771,10 @@
         </div>
     </div>
 
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Marked.js -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Chart.js (embarqué 100 % local, MIT) -->
+    <script>{{CHART_JS_INLINE}}</script>
+    <!-- Marked.js (embarqué 100 % local, MIT) -->
+    <script>{{MARKED_JS_INLINE}}</script>
 
     <script>
         function getChartColors() {
@@ -1933,12 +1928,25 @@
         const JOUR_DEPASSEMENT = {{JOUR_DEPASSEMENT_JSON}} || null;
         const originalRawData = JSON.parse(JSON.stringify(rawData));
 
+        // Sécurité locale : jeton CSRF de session et échappement HTML
+        const CSRF_TOKEN = {{CSRF_TOKEN_JSON}} || '';
+        function escapeHTML(str) {
+            return String(str === null || str === undefined ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         // Readme data
-        const readmeMd = `{{README_CONTENT}}`;
+        const readmeMd = {{README_CONTENT_JSON}} || '';
         if (typeof marked !== 'undefined') {
-            document.getElementById('readme-content').innerHTML = marked.parse(readmeMd);
+            const safeRenderer = new marked.Renderer();
+            safeRenderer.html = (tok) => escapeHTML(typeof tok === 'string' ? tok : (tok && tok.raw ? tok.raw : ''));
+            document.getElementById('readme-content').innerHTML = marked.parse(readmeMd, { renderer: safeRenderer });
         } else {
-            document.getElementById('readme-content').innerText = "Le tutoriel ne peut s'afficher car la librairie Markdown n'a pas pu être chargée (vérifiez votre connexion internet).";
+            document.getElementById('readme-content').innerText = readmeMd || "Le tutoriel n'est pas disponible.";
         }
 
         // Références historiques INSEE et SMIC de base (2010 à 2024)
@@ -2071,12 +2079,14 @@
                 const isExcluded = isMonthExcluded(d.date);
                 const sal = getSalary(d);
                 const salFormatted = sal > 0 ? sal.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €' : '0 €';
-                const alerteTag = d.note_alerte ? `<span style="font-size:0.7rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:1px 4px; border-radius:3px;">⚠️ ${d.note_alerte.length > 25 ? d.note_alerte.substring(0, 25) + '…' : d.note_alerte}</span>` : '';
+                const safeDate = /^\d{4}-\d{2}$/.test(String(d.date || '')) ? d.date : '';
+                const alerteText = d.note_alerte ? (d.note_alerte.length > 25 ? d.note_alerte.substring(0, 25) + '…' : d.note_alerte) : '';
+                const alerteTag = alerteText ? `<span style="font-size:0.7rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:1px 4px; border-radius:3px;">⚠️ ${escapeHTML(alerteText)}</span>` : '';
                 html += `
-                    <div class="filter-month-item" onclick="toggleMonthExclusion('${d.date}')">
+                    <div class="filter-month-item" onclick="toggleMonthExclusion('${safeDate}')">
                         <label onclick="event.preventDefault()">
-                            <input type="checkbox" ${!isExcluded ? 'checked' : ''} onchange="toggleMonthExclusion('${d.date}')">
-                            <span style="font-weight: 500;">${d.month_year}</span>
+                            <input type="checkbox" ${!isExcluded ? 'checked' : ''} onchange="toggleMonthExclusion('${safeDate}')">
+                            <span style="font-weight: 500;">${escapeHTML(d.month_year)}</span>
                         </label>
                         <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-secondary);">
                             ${alerteTag}
@@ -2330,7 +2340,7 @@
             valEl.textContent = formatDepassementDateCompact(ind.date_ouvree);
             const ratioStr = ind.ratio_pct.toFixed(1).replace('.', ',');
             const joursStr = ind.jours_gratuits_ouvres.toFixed(1).replace('.', ',');
-            subEl.innerHTML = `${refLabel} — net récurrent (${ratioStr} % du ${CONFIG.CORPS_CIBLE || 'Titulaire'})<div>${joursStr} j ouvrés non couverts / ${ind.jours_ouvres_reference} j</div>`;
+            subEl.innerHTML = `${escapeHTML(refLabel)} — net récurrent (${ratioStr} % du ${escapeHTML(CONFIG.CORPS_CIBLE || 'Titulaire')})<div>${joursStr} j ouvrés non couverts / ${ind.jours_ouvres_reference} j</div>`;
             card.title = `${periode.titre} — Net récurrent symétrique (${fmtEuroSimple(ind.montant_qse)} vs ${fmtEuroSimple(ind.montant_te)}, soit ${ind.ratio_pct.toFixed(2)} %). Dépassement ouvré : ${ind.date_ouvree} (calendaire : ${ind.date_calendaire}).`;
         }
 
@@ -3113,11 +3123,15 @@
             const tableBody = document.getElementById('data-table-body');
             tableBody.innerHTML = '';
 
-            const ref = BASE_REFS[selectedBaseKey];
-            const baseIpc = ref.ipc;
+            const ref = BASE_REFS[selectedBaseKey] || BASE_REFS['2020-01'];
+            const baseIpc = ref ? ref.ipc : 0;
             const activeData = getActiveData();
+            if (!activeData || activeData.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:var(--text-secondary);">Aucun bulletin chargé — déposez vos PDF ENSAP dans <code>fichiers_sources</code> ou <code>Téléchargements</code> puis cliquez sur Actualiser.</td></tr>';
+                return;
+            }
             const baseRefData = getBase100Data();
-            const baseSalary = getSalary(baseRefData);
+            const baseSalary = baseRefData ? getSalary(baseRefData) : 0;
 
             activeData.forEach(d => {
                 const tr = document.createElement('tr');
@@ -3132,13 +3146,14 @@
                 const pwrRaw = (normIpc && normIpc > 0) ? (normSal / normIpc) * 100 : NaN;
                 const pwrIndex = (isFinite(pwrRaw) && !isNaN(pwrRaw)) ? pwrRaw : null;
 
-                const teDetailsTitle = `Détail TE: TIB ${d.simulated_brut_base_te || 0} € | IFSE Socle: ${d.simulated_ifse_te || 0} € | Complément: ${d.simulated_compl_te || 0} € | CIA: ${d.simulated_cia_te || 0} €`;
-                const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${d.note_alerte}</span>` : '';
-                const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${d.note_correction}</span>` : '';
+                const safeDate = /^\d{4}-\d{2}$/.test(String(d.date || '')) ? d.date : '';
+                const teDetailsTitle = escapeHTML(`Détail TE: TIB ${d.simulated_brut_base_te || 0} € | IFSE Socle: ${d.simulated_ifse_te || 0} € | Complément: ${d.simulated_compl_te || 0} € | CIA: ${d.simulated_cia_te || 0} €`);
+                const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${escapeHTML(d.note_alerte)}</span>` : '';
+                const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${escapeHTML(d.note_correction)}</span>` : '';
                 const maskedBadge = isExcluded ? `<span style="font-size:0.72rem; color:var(--text-secondary); background:rgba(156,163,175,0.2); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:6px;" title="Ce mois est masqué des graphiques et des indicateurs clés">🚫 Masqué</span>` : '';
 
                 tr.innerHTML = `
-                <td class="bold">${d.month_year} ${maskedBadge}</td>
+                <td class="bold">${escapeHTML(d.month_year)} ${maskedBadge}</td>
                 <td>${d.traitement_brut > 0 ? d.traitement_brut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.net_social ? d.net_social.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.impot_source > 0 ? d.impot_source.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
@@ -3149,8 +3164,8 @@
                 <td>${(d.ipc && d.ipc > 0) ? d.ipc.toFixed(2) : '—'}</td>
                 <td class="${pwrIndex !== null ? (pwrIndex >= 100 ? 'up' : 'down') : ''} bold">${pwrIndex !== null ? pwrIndex.toFixed(1) : '—'}</td>
                 <td style="text-align: center; white-space: nowrap;">
-                    <button type="button" onclick="toggleMonthExclusion('${d.date}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-right: 4px;" title="${isExcluded ? 'Réinclure dans les graphiques et indicateurs' : 'Masquer des graphiques et indicateurs'}">${isExcluded ? '🚫' : '👁️'}</button>
-                    <button type="button" onclick="openCorrectionModal('${d.date}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;" title="Ajuster les montants ou annoter ce bulletin">✏️</button>
+                    <button type="button" onclick="toggleMonthExclusion('${safeDate}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-right: 4px;" title="${isExcluded ? 'Réinclure dans les graphiques et indicateurs' : 'Masquer des graphiques et indicateurs'}">${isExcluded ? '🚫' : '👁️'}</button>
+                    <button type="button" onclick="openCorrectionModal('${safeDate}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;" title="Ajuster les montants ou annoter ce bulletin">✏️</button>
                 </td>
             `;
                 tableBody.appendChild(tr);
@@ -3189,6 +3204,7 @@
         let breakdownTeChart;
 
         function createBreakdownChart(ctxId, labels, data, colors) {
+            if (typeof Chart === 'undefined') return null;
             const { textColor, doughnutBorder } = getChartColors();
             return new Chart(document.getElementById(ctxId).getContext('2d'), {
                 type: 'doughnut',
@@ -3229,6 +3245,7 @@
         }
 
         function updateBreakdown(idx) {
+            if (!rawData || rawData.length === 0 || idx < 0 || idx >= rawData.length) return;
             const d = rawData[idx];
 
             // 1. Contractuel Data
@@ -3899,7 +3916,9 @@
             opt.textContent = d.month_year;
             breakdownSelect.appendChild(opt);
         });
-        breakdownSelect.value = rawData.length - 1;
+        if (rawData.length > 0) {
+            breakdownSelect.value = rawData.length - 1;
+        }
 
         // Set the print month name immediately
         const printMonthSpan = document.getElementById('print-month-name');
@@ -3924,9 +3943,11 @@
         if (typeof Chart !== 'undefined') {
             renderCharts();
         } else {
-            console.warn("Chart.js n'a pas pu être chargé (pas d'accès internet). Le graphique ne sera pas affiché.");
+            console.warn("Chart.js indisponible : les graphiques ne seront pas affichés.");
         }
-        updateBreakdown(rawData.length - 1);
+        if (rawData.length > 0) {
+            updateBreakdown(rawData.length - 1);
+        }
     </script>
 
     <!-- Modal Paramétrage -->
@@ -4629,7 +4650,7 @@
             try {
                 const res = await fetch('/api/config', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify(cfgPayload)
                 });
                 if (res.ok) {
@@ -4668,7 +4689,7 @@
             try {
                 await fetch('/api/config', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify({ clear_overrides: true })
                 });
             } catch (err) {}
@@ -4682,7 +4703,10 @@
             const btn = document.getElementById('btn-reload-pdfs');
             if (btn) btn.innerText = "⏳ Recherche...";
             try {
-                const res = await fetch('/api/reload', { method: 'POST' });
+                const res = await fetch('/api/reload', {
+                    method: 'POST',
+                    headers: { 'X-QSE-Token': CSRF_TOKEN }
+                });
                 if (res.ok) {
                     const data = await res.json();
                     if (data.rawData && data.rawData.length > 0) {
@@ -4755,7 +4779,7 @@
             try {
                 await fetch('/api/config', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify(payload)
                 });
             } catch (err) {}
@@ -4774,7 +4798,7 @@
             try {
                 await fetch('/api/config', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-QSE-Token': CSRF_TOKEN },
                     body: JSON.stringify({
                         correction_date: dateKey,
                         delete_correction: true

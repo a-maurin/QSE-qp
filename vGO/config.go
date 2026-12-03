@@ -13,18 +13,42 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
+var auditMu sync.Mutex
+
+func sanitizeConfigValue(s string, stripSemicolon bool) string {
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	if stripSemicolon {
+		s = strings.ReplaceAll(s, ";", ",")
+	}
+	return strings.TrimSpace(s)
+}
+
+func sanitizeIdent(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(s)) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' || r == '+' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func logAudit(msg string) {
+	auditMu.Lock()
+	defer auditMu.Unlock()
 	logPath := "audit.log"
 	if _, err := os.Stat("vGO"); err == nil && !strings.HasSuffix(filepath.Clean(mustGetWd()), "vGO") {
 		logPath = filepath.Join("vGO", "audit.log")
 	}
-	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 	if err == nil {
 		timestamp := time.Now().Format("2006-01-02 15:04:05")
-		_, _ = f.WriteString(fmt.Sprintf("[%s] %s\n", timestamp, msg))
+		_, _ = f.WriteString(fmt.Sprintf("[%s] %s\n", timestamp, sanitizeConfigValue(msg, false)))
 		_ = f.Close()
 	}
 }
@@ -86,10 +110,11 @@ func defaultAppConfig() AppConfig {
 // NormalizeConfig assure la cohérence et la rétrocompatibilité entre champs v0.1.1 (TE_*) et v0.2.
 func NormalizeConfig(cfg *AppConfig) {
 	ensureReferentielsLoaded()
-	if cfg.Etablissement == "" {
-		cfg.Etablissement = "OFB"
-	} else {
+	switch strings.ToUpper(strings.TrimSpace(cfg.Etablissement)) {
+	case "OFB", "PNX_CONSERVATOIRE", "PNX", "CONSERVATOIRE":
 		cfg.Etablissement = strings.ToUpper(strings.TrimSpace(cfg.Etablissement))
+	default:
+		cfg.Etablissement = "OFB"
 	}
 	switch strings.ToUpper(strings.TrimSpace(cfg.StatutAgent)) {
 	case "QSE", "DECRET_86_83", "CONTRAT_PROJET":
@@ -97,19 +122,27 @@ func NormalizeConfig(cfg *AppConfig) {
 	default:
 		cfg.StatutAgent = "QSE"
 	}
-	cfg.CategorieQSE = strings.ToUpper(strings.TrimSpace(cfg.CategorieQSE))
-	if cfg.CategorieQSE == "" {
+	cfg.CategorieQSE = sanitizeIdent(cfg.CategorieQSE)
+	if _, ok := ReformeBaremes[cfg.CategorieQSE]; !ok {
 		cfg.CategorieQSE = "B1"
 	}
 
-	cfg.CorpsCible = strings.ToUpper(strings.TrimSpace(cfg.CorpsCible))
+	cfg.CorpsCible = sanitizeIdent(cfg.CorpsCible)
 	if cfg.CorpsCible == "" {
 		cfg.CorpsCible = "TE"
 	}
+	refMu.RLock()
+	gRef := grillesRef
+	refMu.RUnlock()
+	if gRef != nil {
+		if _, ok := gRef.Corps[cfg.CorpsCible]; !ok {
+			cfg.CorpsCible = "TE"
+		}
+	}
 
 	// Résolution rétrocompatible du grade cible
-	cfg.GradeCible = strings.ToUpper(strings.TrimSpace(cfg.GradeCible))
-	cfg.TeGradeCible = strings.ToUpper(strings.TrimSpace(cfg.TeGradeCible))
+	cfg.GradeCible = sanitizeIdent(cfg.GradeCible)
+	cfg.TeGradeCible = sanitizeIdent(cfg.TeGradeCible)
 	if cfg.GradeCible == "" {
 		if cfg.TeGradeCible != "" {
 			cfg.GradeCible = cfg.TeGradeCible
@@ -173,20 +206,23 @@ func NormalizeConfig(cfg *AppConfig) {
 		cfg.ReformeMillesime = "2026-11"
 	}
 
-	if cfg.TeComplement == "" {
+	cfg.TeComplement = sanitizeIdent(cfg.TeComplement)
+	switch cfg.TeComplement {
+	case "NONE", "IDF", "BMI", "GUYANE", "CORSE", "REFERENT_THEMATIQUE":
+	default:
 		cfg.TeComplement = "NONE"
-	} else {
-		cfg.TeComplement = strings.ToUpper(strings.TrimSpace(cfg.TeComplement))
 	}
-	if cfg.TeCiaMode == "" {
+	switch strings.ToUpper(strings.TrimSpace(cfg.TeCiaMode)) {
+	case "CUSTOM":
+		cfg.TeCiaMode = "CUSTOM"
+	default:
 		cfg.TeCiaMode = "BAREME"
-	} else {
-		cfg.TeCiaMode = strings.ToUpper(strings.TrimSpace(cfg.TeCiaMode))
 	}
-	if cfg.TeCiaNiveauPoste == "" {
-		cfg.TeCiaNiveauPoste = "D"
-	} else {
+	switch strings.ToUpper(strings.TrimSpace(cfg.TeCiaNiveauPoste)) {
+	case "A", "B", "C", "D":
 		cfg.TeCiaNiveauPoste = strings.ToUpper(strings.TrimSpace(cfg.TeCiaNiveauPoste))
+	default:
+		cfg.TeCiaNiveauPoste = "D"
 	}
 	if cfg.TeCiaNiveauPerf < 1 || cfg.TeCiaNiveauPerf > 5 {
 		cfg.TeCiaNiveauPerf = 3
@@ -199,8 +235,8 @@ func saveConfig(config AppConfig) error {
 	NormalizeConfig(&config)
 	var sb strings.Builder
 	sb.WriteString("# Configuration Salarié & Application QSE-qp\n\n")
-	if config.DownloadsDir != "" {
-		sb.WriteString(fmt.Sprintf("DOWNLOADS_DIR=%s\n", config.DownloadsDir))
+	if dl := sanitizeConfigValue(config.DownloadsDir, false); dl != "" {
+		sb.WriteString(fmt.Sprintf("DOWNLOADS_DIR=%s\n", dl))
 	}
 	sb.WriteString(fmt.Sprintf("ETABLISSEMENT=%s\n", config.Etablissement))
 	sb.WriteString(fmt.Sprintf("STATUT_AGENT=%s\n", config.StatutAgent))
@@ -240,9 +276,13 @@ func saveConfig(config AppConfig) error {
 		sb.WriteString(fmt.Sprintf("SIM_TAUX_PAS=%.2f\n", *config.SimTauxPas))
 	}
 	for _, p := range config.Primes {
-		sb.WriteString(fmt.Sprintf("PRIME=%s;%s;%.4f;%t\n", p.Code, p.Name, p.NetRate, p.Exceptional))
+		code := sanitizeConfigValue(p.Code, true)
+		name := sanitizeConfigValue(p.Name, true)
+		sb.WriteString(fmt.Sprintf("PRIME=%s;%s;%.4f;%t\n", code, name, p.NetRate, p.Exceptional))
 	}
 	for dateKey, c := range config.Corrections {
+		dk := sanitizeConfigValue(dateKey, true)
+		comment := sanitizeConfigValue(c.Comment, true)
 		np, ns, na := "", "", ""
 		if c.NetPaye != nil {
 			np = fmt.Sprintf("%.2f", *c.NetPaye)
@@ -253,11 +293,11 @@ func saveConfig(config AppConfig) error {
 		if c.NetAvantImpot != nil {
 			na = fmt.Sprintf("%.2f", *c.NetAvantImpot)
 		}
-		sb.WriteString(fmt.Sprintf("CORRECTION=%s;%s;%s;%s;%s\n", dateKey, np, ns, na, c.Comment))
+		sb.WriteString(fmt.Sprintf("CORRECTION=%s;%s;%s;%s;%s\n", dk, np, ns, na, comment))
 	}
 
 	configPath := resolveConfigPath()
-	return os.WriteFile(configPath, []byte(sb.String()), 0644)
+	return os.WriteFile(configPath, []byte(sb.String()), 0600)
 }
 
 func readConfig() AppConfig {

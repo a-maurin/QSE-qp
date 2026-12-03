@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -465,9 +466,13 @@ func TestHTTPServerEndpoints(t *testing.T) {
 	}
 	respData.Body.Close()
 
-	// 3. Test POST /api/recalculate
+	// 3. Test POST /api/recalculate (avec jeton CSRF de session)
+	csrfToken := ensureCSRFToken()
 	recalcPayload := `{"indice": 460.0}`
-	respRecalc, err := http.Post(ts.URL+"/api/recalculate", "application/json", strings.NewReader(recalcPayload))
+	reqRecalc, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/recalculate", strings.NewReader(recalcPayload))
+	reqRecalc.Header.Set("Content-Type", "application/json")
+	reqRecalc.Header.Set("X-QSE-Token", csrfToken)
+	respRecalc, err := http.DefaultClient.Do(reqRecalc)
 	if err != nil {
 		t.Fatalf("Erreur requête POST /api/recalculate: %v", err)
 	}
@@ -476,9 +481,12 @@ func TestHTTPServerEndpoints(t *testing.T) {
 	}
 	respRecalc.Body.Close()
 
-	// 4. Test POST /api/config
+	// 4. Test POST /api/config (avec jeton CSRF de session)
 	cfgPayload := `{"categorie_qse": "B1", "grade": "B1", "sim_indice": 460.0}`
-	respCfg, err := http.Post(ts.URL+"/api/config", "application/json", strings.NewReader(cfgPayload))
+	reqCfg, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/config", strings.NewReader(cfgPayload))
+	reqCfg.Header.Set("Content-Type", "application/json")
+	reqCfg.Header.Set("X-QSE-Token", csrfToken)
+	respCfg, err := http.DefaultClient.Do(reqCfg)
 	if err != nil {
 		t.Fatalf("Erreur requête POST /api/config: %v", err)
 	}
@@ -1094,6 +1102,154 @@ func TestLot1_MoveFileEtFetchINSEEMock(t *testing.T) {
 	inseeBaseURL = srvErr.URL + "/"
 	if resErr := fetchIPCFromINSEE("011814056"); resErr != nil {
 		t.Errorf("fetchIPCFromINSEE 503 devrait retourner nil, obtenu %v", resErr)
+	}
+}
+
+func TestLot2_CSRFAndOriginEnforcement(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPathOverride = filepath.Join(tmpDir, "config.txt")
+	outputDirOverride = tmpDir
+	defer func() {
+		configPathOverride = ""
+		outputDirOverride = ""
+	}()
+
+	mux := setupRouter()
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	// 1. POST sans jeton CSRF -> 403
+	respNoTok, err := http.Post(ts.URL+"/api/config", "application/json", strings.NewReader(`{"categorie_qse":"B1"}`))
+	if err != nil {
+		t.Fatalf("Erreur POST sans jeton: %v", err)
+	}
+	respNoTok.Body.Close()
+	if respNoTok.StatusCode != http.StatusForbidden {
+		t.Errorf("POST sans X-QSE-Token attendu 403, obtenu %d", respNoTok.StatusCode)
+	}
+
+	// 2. POST avec Origin externe même avec jeton -> 403
+	reqBadOrigin, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/config", strings.NewReader(`{"categorie_qse":"B1"}`))
+	reqBadOrigin.Header.Set("Content-Type", "application/json")
+	reqBadOrigin.Header.Set("X-QSE-Token", ensureCSRFToken())
+	reqBadOrigin.Header.Set("Origin", "https://evil.example")
+	respBadOrigin, err := http.DefaultClient.Do(reqBadOrigin)
+	if err != nil {
+		t.Fatalf("Erreur POST Origin externe: %v", err)
+	}
+	respBadOrigin.Body.Close()
+	if respBadOrigin.StatusCode != http.StatusForbidden {
+		t.Errorf("POST Origin externe attendu 403, obtenu %d", respBadOrigin.StatusCode)
+	}
+}
+
+func TestLot2_GenerateHTMLOfflineAndXSS(t *testing.T) {
+	_ = loadReferentiels()
+	cfg := defaultAppConfig()
+	cfg.CorpsCible = `TE"; alert(1); //`
+	cfg.GradeCible = `</script><img src=x onerror=alert(1)>`
+	raw := []*DashboardData{
+		{
+			Date:           "2026-05",
+			MonthYear:      "MAI 2026",
+			TraitementBrut: 2100.0,
+			NetAvantImpot:  1900.0,
+			NetPaye:        1800.0,
+			PointIndice:    4.92278,
+			NoteCorrection: "</script><script>alert(1)</script>",
+		},
+	}
+	html, err := generateHTML(raw, cfg, SimulationOverrides{})
+	if err != nil {
+		t.Fatalf("generateHTML erreur: %v", err)
+	}
+	if strings.Contains(html, "cdn.jsdelivr.net") || strings.Contains(html, "fonts.googleapis.com") {
+		t.Errorf("Le HTML généré ne doit contenir aucun lien CDN externe ni Google Fonts")
+	}
+	if strings.Contains(html, "</script><script>alert(1)</script>") {
+		t.Errorf("Payload XSS non échappé dans le HTML généré")
+	}
+	if strings.Contains(html, `alert(1)`) && strings.Contains(html, `TE";`) {
+		t.Errorf("Injection JS via CorpsCible non neutralisée")
+	}
+}
+
+func TestLot2_SaveConfigSanitization(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfgPath := filepath.Join(tmpDir, "config.txt")
+	configPathOverride = cfgPath
+	defer func() { configPathOverride = "" }()
+
+	cfg := defaultAppConfig()
+	cfg.DownloadsDir = "/tmp/dl\nSTATUT_AGENT=CONTRAT_PROJET"
+	cfg.Corrections["2026-05"] = ManualCorrection{
+		Comment: "note;injectee\nCORPS_CIBLE=IPEF",
+	}
+	if err := saveConfig(cfg); err != nil {
+		t.Fatalf("saveConfig erreur: %v", err)
+	}
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("ReadFile erreur: %v", err)
+	}
+	txt := string(raw)
+	if strings.Contains(txt, "\nSTATUT_AGENT=CONTRAT_PROJET\n") || strings.Contains(txt, "\nCORPS_CIBLE=IPEF\n") {
+		t.Errorf("Injection de directive via saut de ligne non bloquée dans config.txt")
+	}
+}
+
+func TestLot2_HTTPConcurrencyAndGracefulShutdown(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPathOverride = filepath.Join(tmpDir, "config.txt")
+	outputDirOverride = tmpDir
+	defer func() {
+		configPathOverride = ""
+		outputDirOverride = ""
+	}()
+
+	shutdownCh := make(chan struct{}, 1)
+	mux := setupRouterWithShutdown(shutdownCh)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	token := ensureCSRFToken()
+	var wg sync.WaitGroup
+	for i := 0; i < 6; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			resp, err := http.Get(ts.URL + "/")
+			if err == nil {
+				resp.Body.Close()
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/config", strings.NewReader(`{"categorie_qse":"B1"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-QSE-Token", token)
+			resp, err := http.DefaultClient.Do(req)
+			if err == nil {
+				resp.Body.Close()
+			}
+		}()
+	}
+	wg.Wait()
+
+	reqShut, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/shutdown", nil)
+	reqShut.Header.Set("X-QSE-Token", token)
+	respShut, err := http.DefaultClient.Do(reqShut)
+	if err != nil {
+		t.Fatalf("Erreur POST /api/shutdown: %v", err)
+	}
+	respShut.Body.Close()
+	if respShut.StatusCode != http.StatusOK {
+		t.Errorf("POST /api/shutdown attendu 200, obtenu %d", respShut.StatusCode)
+	}
+	select {
+	case <-shutdownCh:
+	case <-time.After(1 * time.Second):
+		t.Errorf("Le signal shutdownCh n'a pas été émis par /api/shutdown")
 	}
 }
 

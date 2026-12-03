@@ -8,9 +8,14 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -31,6 +36,12 @@ import (
 
 //go:embed template.html
 var htmlTemplate string
+
+//go:embed assets/chart.umd.min.js
+var embeddedChartJS string
+
+//go:embed assets/marked.min.js
+var embeddedMarkedJS string
 
 var (
 	ipcData = map[string]float64{
@@ -55,7 +66,62 @@ var (
 	pdftotextPath     string
 	activePdfDir      string
 	outputDirOverride string
+	csrfMu            sync.Mutex
+	sessionCSRFToken  string
 )
+
+func ensureCSRFToken() string {
+	csrfMu.Lock()
+	defer csrfMu.Unlock()
+	if sessionCSRFToken == "" {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			sessionCSRFToken = fmt.Sprintf("fallback-%d", time.Now().UnixNano())
+		} else {
+			sessionCSRFToken = hex.EncodeToString(buf)
+		}
+	}
+	return sessionCSRFToken
+}
+
+func marshalSafeJS(v interface{}) (string, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	s := string(b)
+	s = strings.ReplaceAll(s, "</", "<\\/")
+	s = strings.ReplaceAll(s, "\u2028", "\\u2028")
+	s = strings.ReplaceAll(s, "\u2029", "\\u2029")
+	return s, nil
+}
+
+func escapeInlineScript(js string) string {
+	js = strings.ReplaceAll(js, "</script", "<\\/script")
+	js = strings.ReplaceAll(js, "</SCRIPT", "<\\/SCRIPT")
+	return js
+}
+
+func requireLocalPOST(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return false
+	}
+	if origin := r.Header.Get("Origin"); origin != "" {
+		if !strings.HasPrefix(origin, "http://127.0.0.1:") && !strings.HasPrefix(origin, "http://localhost:") {
+			http.Error(w, "Forbidden Origin", http.StatusForbidden)
+			return false
+		}
+	}
+	expected := ensureCSRFToken()
+	provided := r.Header.Get("X-QSE-Token")
+	if len(provided) != len(expected) || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
+		http.Error(w, "Forbidden CSRF Token", http.StatusForbidden)
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return true
+}
 
 func deepCopyData(src []*DashboardData) []*DashboardData {
 	dst := make([]*DashboardData, len(src))
@@ -472,7 +538,7 @@ func writeConsolidatedDataJSON(allData []*DashboardData) {
 	} else if _, err := os.Stat("../data.json"); err == nil {
 		target = "../data.json"
 	}
-	if err := os.WriteFile(target, jsonBytes, 0644); err != nil {
+	if err := os.WriteFile(target, jsonBytes, 0600); err != nil {
 		log.Printf("Erreur écriture %s: %v", target, err)
 	} else {
 		log.Printf("Source unique de vérité synchronisée : %s (%d bulletins)", target, len(allData))
@@ -481,26 +547,28 @@ func writeConsolidatedDataJSON(allData []*DashboardData) {
 
 func writeDashboardHTML(htmlContent string) {
 	if outputDirOverride != "" {
-		_ = os.WriteFile(filepath.Join(outputDirOverride, "index.html"), []byte(htmlContent), 0644)
+		_ = os.WriteFile(filepath.Join(outputDirOverride, "index.html"), []byte(htmlContent), 0600)
 		return
 	}
-	_ = os.WriteFile("../index.html", []byte(htmlContent), 0644)
-	_ = os.WriteFile("index.html", []byte(htmlContent), 0644)
+	_ = os.WriteFile("../index.html", []byte(htmlContent), 0600)
+	_ = os.WriteFile("index.html", []byte(htmlContent), 0600)
 }
 
-func generateHTML(config AppConfig, overrides SimulationOverrides) string {
+func generateHTML(raw []*DashboardData, config AppConfig, overrides SimulationOverrides) (string, error) {
 	ensureReferentielsLoaded()
 	NormalizeConfig(&config)
-	allData := recalculateAllData(cachedRawData, config, overrides)
+	allData := recalculateAllData(raw, config, overrides)
 	simProsp := computeSimulationProspective(allData, config, overrides)
 	depassement := CalculerJourDepassementAvecConfig(allData, config)
 
 	jsonData, err := json.MarshalIndent(allData, "", "  ")
 	if err != nil {
-		log.Fatalf("Erreur sérialisation JSON: %v", err)
+		return "", fmt.Errorf("erreur sérialisation JSON: %w", err)
 	}
 
-	newJsonStr := string(jsonData)
+	newJsonStr := strings.ReplaceAll(string(jsonData), "</", "<\\/")
+	newJsonStr = strings.ReplaceAll(newJsonStr, "\u2028", "\\u2028")
+	newJsonStr = strings.ReplaceAll(newJsonStr, "\u2029", "\\u2029")
 	if newJsonStr == "null" || len(allData) == 0 {
 		newJsonStr = ""
 	} else if len(newJsonStr) >= 2 {
@@ -508,27 +576,44 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	}
 	newJsonStr = strings.ReplaceAll(newJsonStr, "\n", "\n    ")
 
-	grilleJsonData, _ := json.Marshal(grilleTE)
-	grilleJsonStr := string(grilleJsonData)
+	grilleJsonStr, err := marshalSafeJS(grilleTE)
+	if err != nil {
+		return "", err
+	}
 
 	refMu.RLock()
-	qseRefJsonData, _ := json.Marshal(qseRef)
-	rifseepJsonData, _ := json.Marshal(rifseepRef)
-	grillesJsonData, _ := json.Marshal(grillesRef)
+	qseRefJsonStr, err1 := marshalSafeJS(qseRef)
+	rifseepJsonStr, err2 := marshalSafeJS(rifseepRef)
+	grillesJsonStr, err3 := marshalSafeJS(grillesRef)
 	refMu.RUnlock()
+	if err1 != nil || err2 != nil || err3 != nil {
+		return "", fmt.Errorf("erreur sérialisation référentiels")
+	}
 
-	simProspJsonData, _ := json.Marshal(simProsp)
-	depassementJsonData, _ := json.Marshal(depassement)
+	simProspJsonStr, err := marshalSafeJS(simProsp)
+	if err != nil {
+		return "", err
+	}
+	depassementJsonStr, err := marshalSafeJS(depassement)
+	if err != nil {
+		return "", err
+	}
 
 	readmePath := "../README.md"
 	if _, err := os.Stat(readmePath); os.IsNotExist(err) {
 		readmePath = "README.md"
 	}
-	readmeContent := ""
+	readmeRaw := ""
 	if b, err := os.ReadFile(readmePath); err == nil {
-		readmeContent = string(b)
-		readmeContent = strings.ReplaceAll(readmeContent, "\\", "\\\\")
-		readmeContent = strings.ReplaceAll(readmeContent, "`", "\\`")
+		readmeRaw = string(b)
+	}
+	readmeJSON, err := marshalSafeJS(readmeRaw)
+	if err != nil {
+		return "", err
+	}
+	csrfJSON, err := marshalSafeJS(ensureCSRFToken())
+	if err != nil {
+		return "", err
 	}
 
 	reFormatter := regexp.MustCompile(`\{\s*\{\s*([A-Z0-9_]+)\s*\}\s*\}`)
@@ -536,12 +621,15 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 
 	updatedHtml := strings.Replace(cleanTemplate, "{{RAW_DATA}}", "\n    "+newJsonStr, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{GRILLE_TE_JSON}}", grilleJsonStr, 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{QSE_REFERENTIEL_JSON}}", string(qseRefJsonData), 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{RIFSEEP_OFB_JSON}}", string(rifseepJsonData), 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{GRILLES_INDICIAIRES_JSON}}", string(grillesJsonData), 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{SIMULATION_PROSPECTIVE_JSON}}", string(simProspJsonData), 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{JOUR_DEPASSEMENT_JSON}}", string(depassementJsonData), 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{README_CONTENT}}", readmeContent, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{QSE_REFERENTIEL_JSON}}", qseRefJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{RIFSEEP_OFB_JSON}}", rifseepJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{GRILLES_INDICIAIRES_JSON}}", grillesJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{SIMULATION_PROSPECTIVE_JSON}}", simProspJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{JOUR_DEPASSEMENT_JSON}}", depassementJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{README_CONTENT_JSON}}", readmeJSON, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{CSRF_TOKEN_JSON}}", csrfJSON, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{CHART_JS_INLINE}}", escapeInlineScript(embeddedChartJS), 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{MARKED_JS_INLINE}}", escapeInlineScript(embeddedMarkedJS), 1)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{STATUT_AGENT}}", config.StatutAgent)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{CORPS_CIBLE}}", config.CorpsCible)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GRADE_CIBLE}}", config.GradeCible)
@@ -598,7 +686,7 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	updatedHtml = strings.Replace(updatedHtml, "{{SIM_ISR}}", simIsrStr, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{SIM_TAUX_PAS}}", simTauxPasStr, 1)
 
-	return updatedHtml
+	return updatedHtml, nil
 }
 
 func loadAllPDFs(pdfDir string, config AppConfig) []*DashboardData {
@@ -642,7 +730,7 @@ func loadAllPDFs(pdfDir string, config AppConfig) []*DashboardData {
 		res := parsePDF(pdf, config, globalCache, pdftotextPath)
 		if res != nil {
 			allData = append(allData, res)
-			log.Printf("[%02d/%02d] 📄 %s -> Brut: %.2f € | Net Payé: %.2f €", i+1, len(pdfFiles), res.MonthYear, res.TraitementBrut, res.NetPaye)
+			log.Printf("[%02d/%02d] Bulletin %s analysé", i+1, len(pdfFiles), res.MonthYear)
 		} else {
 			log.Printf("[%02d/%02d] ❌ Échec extraction sur %s", i+1, len(pdfFiles), filepath.Base(pdf))
 		}
@@ -663,7 +751,7 @@ func resolvePdfDir() string {
 }
 
 func main() {
-	logFile, err := os.OpenFile("qse-qp_debug.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+	logFile, err := os.OpenFile("qse-qp_debug.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err == nil {
 		defer logFile.Close()
 		multiWriter := io.MultiWriter(os.Stdout, logFile)
@@ -709,8 +797,11 @@ func main() {
 
 	configMu.RLock()
 	consolidatedData := recalculateAllData(cachedRawData, currentConfig, currentOverrides)
-	initialHTML := generateHTML(currentConfig, currentOverrides)
+	initialHTML, htmlErr := generateHTML(cachedRawData, currentConfig, currentOverrides)
 	configMu.RUnlock()
+	if htmlErr != nil {
+		log.Fatalf("Erreur génération HTML initial: %v", htmlErr)
+	}
 
 	writeConsolidatedDataJSON(consolidatedData)
 	writeDashboardHTML(initialHTML)
@@ -723,7 +814,8 @@ func main() {
 		}
 	}
 
-	mux := setupRouter()
+	shutdownCh := make(chan struct{}, 1)
+	mux := setupRouterWithShutdown(shutdownCh)
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -735,12 +827,36 @@ func main() {
 	log.Printf("Dashboard prêt (%d bulletins). Serveur actif sur %s", len(cachedRawData), url)
 	openBrowser(url)
 
-	if err := http.Serve(listener, mux); err != nil {
-		log.Fatalf("Erreur serveur HTTP: %v", err)
+	srv := &http.Server{Handler: mux}
+	serveErrCh := make(chan error, 1)
+	go func() {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serveErrCh <- err
+		}
+		close(serveErrCh)
+	}()
+
+	select {
+	case <-shutdownCh:
+		log.Println("Arrêt propre du serveur HTTP demandé...")
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Printf("Avertissement arrêt serveur HTTP: %v", err)
+		}
+	case err := <-serveErrCh:
+		if err != nil {
+			log.Fatalf("Erreur serveur HTTP: %v", err)
+		}
 	}
 }
 
 func setupRouter() *http.ServeMux {
+	return setupRouterWithShutdown(nil)
+}
+
+func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
+	ensureCSRFToken()
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -751,9 +867,14 @@ func setupRouter() *http.ServeMux {
 		configMu.RLock()
 		cfg := currentConfig
 		ovr := currentOverrides
+		rawSnap := deepCopyData(cachedRawData)
 		configMu.RUnlock()
 
-		html := generateHTML(cfg, ovr)
+		html, err := generateHTML(rawSnap, cfg, ovr)
+		if err != nil {
+			http.Error(w, "Erreur génération tableau de bord", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(html))
 	})
@@ -784,8 +905,7 @@ func setupRouter() *http.ServeMux {
 	})
 
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		if !requireLocalPOST(w, r) {
 			return
 		}
 
@@ -984,9 +1104,11 @@ func setupRouter() *http.ServeMux {
 		currentConfig = cfg
 
 		syncData := recalculateAllData(cachedRawData, cfg, currentOverrides)
-		syncHTML := generateHTML(cfg, currentOverrides)
+		syncHTML, htmlErr := generateHTML(cachedRawData, cfg, currentOverrides)
 		writeConsolidatedDataJSON(syncData)
-		writeDashboardHTML(syncHTML)
+		if htmlErr == nil {
+			writeDashboardHTML(syncHTML)
+		}
 
 		configMu.Unlock()
 		logAudit("Mise à jour des paramètres Salarié & Réforme QSE")
@@ -996,8 +1118,7 @@ func setupRouter() *http.ServeMux {
 	})
 
 	mux.HandleFunc("/api/recalculate", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		if !requireLocalPOST(w, r) {
 			return
 		}
 		var overrides SimulationOverrides
@@ -1014,8 +1135,7 @@ func setupRouter() *http.ServeMux {
 	})
 
 	mux.HandleFunc("/api/reload", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		if !requireLocalPOST(w, r) {
 			return
 		}
 		configMu.Lock()
@@ -1024,32 +1144,42 @@ func setupRouter() *http.ServeMux {
 		imported := importPDFs(activePdfDir, cfg)
 		cachedRawData = loadAllPDFs(activePdfDir, cfg)
 
-		syncHTML := generateHTML(cfg, ovr)
-		writeDashboardHTML(syncHTML)
+		syncData := recalculateAllData(cachedRawData, cfg, ovr)
+		syncHTML, htmlErr := generateHTML(cachedRawData, cfg, ovr)
+		writeConsolidatedDataJSON(syncData)
+		if htmlErr == nil {
+			writeDashboardHTML(syncHTML)
+		}
+		rawSnap := deepCopyData(syncData)
+		total := len(rawSnap)
 		configMu.Unlock()
 
-		log.Printf("Rechargement des bulletins : %d nouveau(x) importé(s), %d total.", imported, len(cachedRawData))
+		log.Printf("Rechargement des bulletins : %d nouveau(x) importé(s), %d total.", imported, total)
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"status":   "ok",
 			"imported": imported,
-			"total":    len(cachedRawData),
-			"rawData":  cachedRawData,
+			"total":    total,
+			"rawData":  rawSnap,
 		})
 	})
 
 	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		if !requireLocalPOST(w, r) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"shutting down"}`))
-		go func() {
-			time.Sleep(400 * time.Millisecond)
-			os.Exit(0)
-		}()
+		if shutdownCh != nil {
+			go func() {
+				time.Sleep(150 * time.Millisecond)
+				select {
+				case shutdownCh <- struct{}{}:
+				default:
+				}
+			}()
+		}
 	})
 
 	return mux

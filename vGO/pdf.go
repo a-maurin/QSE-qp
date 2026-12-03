@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var numRegex = regexp.MustCompile(`(?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?`)
@@ -70,7 +72,7 @@ func saveCache(cache *AppCache, cachePath string) {
 	}
 	data, err := json.MarshalIndent(cache, "", "  ")
 	if err == nil {
-		_ = os.WriteFile(cachePath, data, 0644)
+		_ = os.WriteFile(cachePath, data, 0600)
 	}
 }
 
@@ -92,7 +94,9 @@ func getPDFText(filePath string, pdftotextPath string, cache *AppCache) (string,
 		return "", fmt.Errorf("pdftotext non disponible et fichier %s absent du cache", base)
 	}
 
-	cmd := exec.Command(pdftotextPath, "-layout", filePath, "-")
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, pdftotextPath, "-layout", "--", filePath, "-")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("erreur extraction pdftotext: %w", err)
@@ -564,7 +568,7 @@ func importPDFs(pdfDir string, config AppConfig) int {
 				continue
 			}
 			if err := moveFile(arg, destPath); err != nil {
-				log.Printf("Erreur déplacement fichier drag&drop %s : %v", arg, err)
+				log.Printf("Erreur déplacement fichier drag&drop %s : %v", basename, err)
 			} else {
 				log.Printf("Fichier importé (drag&drop) : %s -> %s", basename, destName)
 				importedCount++
@@ -592,7 +596,7 @@ func importPDFs(pdfDir string, config AppConfig) int {
 					if err := moveFile(srcPath, destPath); err != nil {
 						log.Printf("Erreur déplacement fichier %s : %v", name, err)
 					} else {
-						log.Printf("Fichier importé depuis %s : %s -> %s", dir, name, destName)
+						log.Printf("Fichier importé depuis %s : %s -> %s", filepath.Base(dir), name, destName)
 						importedCount++
 					}
 				}
