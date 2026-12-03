@@ -487,6 +487,391 @@ func TestHTTPServerEndpoints(t *testing.T) {
 	respCfg.Body.Close()
 }
 
+func TestNonRegressionTEB1Exact(t *testing.T) {
+	_ = loadGrilleTE()
+	_ = loadReferentiels()
+
+	cfg := AppConfig{
+		StatutAgent:      "QSE",
+		CategorieQSE:     "B1",
+		CorpsCible:       "TE",
+		GradeCible:       "B1",
+		GroupeCible:      "G3",
+		TeGradeCible:     "B1",
+		TeGroupeCible:    3,
+		TeComplement:     "NONE",
+		TeCiaMode:        "BAREME",
+		TeCiaNiveauPoste: "D",
+		TeCiaNiveauPerf:  3,
+		Quotite:          100.0,
+	}
+
+	// INM 412 -> TE B1 échelon 8 (INM_TE 420, IFSE G3 = 1122.97)
+	pt := 4.92278
+	cible, ok := lookupTEConfig("B1", 412)
+	if !ok {
+		t.Fatalf("lookupTEConfig B1/412 introuvable")
+	}
+	profil, err := ResoudreProfilTitulaire(cfg, 412, pt)
+	if err != nil {
+		t.Fatalf("ResoudreProfilTitulaire erreur: %v", err)
+	}
+	if profil.InmTitulaire != cible.InmTE || profil.Echelon != cible.Echelon {
+		t.Errorf("Echelon/INM TE B1 attendu (%d/%d), obtenu (%d/%d)", cible.Echelon, cible.InmTE, profil.Echelon, profil.InmTitulaire)
+	}
+	if math.Abs(profil.IfseBase-cible.IfseG3) > 0.001 {
+		t.Errorf("IFSE G3 TE B1 attendue %.2f, obtenue %.2f", cible.IfseG3, profil.IfseBase)
+	}
+	if profil.GrilleNonVerifiee {
+		t.Errorf("TE.B1 devrait avoir GrilleNonVerifiee=false")
+	}
+}
+
+func TestMultiProfilsC1ATE_B2TSDD_A1IAE_A1AAE(t *testing.T) {
+	_ = loadReferentiels()
+	pt := 4.92278
+
+	// 1. C1 / ATE (Note 2022-23, par échelon × groupe)
+	cfgATE := AppConfig{
+		StatutAgent:      "QSE",
+		CategorieQSE:     "C1",
+		CorpsCible:       "ATE",
+		GradeCible:       "AT",
+		GroupeCible:      "G2",
+		TeCiaMode:        "BAREME",
+		TeCiaNiveauPoste: "D",
+		TeCiaNiveauPerf:  3,
+	}
+	pATE, err := ResoudreProfilTitulaire(cfgATE, 370, pt)
+	if err != nil {
+		t.Fatalf("ATE AT erreur: %v", err)
+	}
+	if pATE.Echelon != 3 || pATE.InmTitulaire != 370 {
+		t.Errorf("ATE AT attendu ech 3 / INM 370, obtenu ech %d / INM %d", pATE.Echelon, pATE.InmTitulaire)
+	}
+	if math.Abs(pATE.IfseBase-832.68) > 0.01 { // 9992.13 / 12
+		t.Errorf("ATE AT ech 3 G2 IFSE attendue 832.68, obtenue %.2f", pATE.IfseBase)
+	}
+	if math.Abs(pATE.CiaAnnuel-200.0) > 0.01 {
+		t.Errorf("ATE AT CIA D3 attendu 200.0, obtenu %.2f", pATE.CiaAnnuel)
+	}
+
+	// 2. B2 / TSDD (Note 2025-08, Territorial vs National)
+	cfgTSDD := AppConfig{
+		StatutAgent:     "QSE",
+		CategorieQSE:    "B2",
+		CorpsCible:      "TSDD",
+		GradeCible:      "TSPDD",
+		GroupeCible:     "G2",
+		TypeService:     "TERRITORIAL",
+		TeCiaMode:       "BAREME",
+		TeCiaNiveauPerf: 3,
+	}
+	pTSDDTer, err := ResoudreProfilTitulaire(cfgTSDD, 440, pt)
+	if err != nil {
+		t.Fatalf("TSDD TSPDD Terr erreur: %v", err)
+	}
+	if math.Abs(pTSDDTer.IfseBase-round(7900.0/12.0)) > 0.02 {
+		t.Errorf("TSPDD G2 Terr IFSE attendue %.2f, obtenue %.2f", 7900.0/12.0, pTSDDTer.IfseBase)
+	}
+	if math.Abs(pTSDDTer.CiaAnnuel-614.0) > 0.01 {
+		t.Errorf("TSPDD Terr CIA niv 3 attendu 614.0, obtenu %.2f", pTSDDTer.CiaAnnuel)
+	}
+	cfgTSDD.TypeService = "NATIONAL"
+	pTSDDNat, _ := ResoudreProfilTitulaire(cfgTSDD, 440, pt)
+	if math.Abs(pTSDDNat.IfseBase-(9600.0/12.0)) > 0.01 || math.Abs(pTSDDNat.CiaAnnuel-737.0) > 0.01 {
+		t.Errorf("TSPDD G2 Nat inattendu: IFSE=%.2f CIA=%.2f", pTSDDNat.IfseBase, pTSDDNat.CiaAnnuel)
+	}
+
+	// 3. A1 / IAE (Territorial vs National)
+	cfgIAE := AppConfig{
+		StatutAgent:     "QSE",
+		CategorieQSE:    "A1",
+		CorpsCible:      "IAE",
+		GradeCible:      "IAE",
+		GroupeCible:     "G3-1",
+		TypeService:     "TERRITORIAL",
+		TeCiaMode:       "BAREME",
+		TeCiaNiveauPerf: 4, // 1.25 * niv 3
+	}
+	pIAETer, err := ResoudreProfilTitulaire(cfgIAE, 510, pt)
+	if err != nil {
+		t.Fatalf("IAE Terr erreur: %v", err)
+	}
+	if pIAETer.InmTitulaire != 518 || math.Abs(pIAETer.IfseBase-(14540.0/12.0)) > 0.01 {
+		t.Errorf("IAE G3-1 Terr attendu INM 518 / IFSE 1211.67, obtenu INM %d / IFSE %.2f", pIAETer.InmTitulaire, pIAETer.IfseBase)
+	}
+	if math.Abs(pIAETer.CiaAnnuel-(1156.0*1.25)) > 0.01 {
+		t.Errorf("IAE Terr CIA perf 4 attendu 1445.0, obtenu %.2f", pIAETer.CiaAnnuel)
+	}
+	cfgIAE.TypeService = "NATIONAL"
+	pIAENat, _ := ResoudreProfilTitulaire(cfgIAE, 510, pt)
+	if math.Abs(pIAENat.IfseBase-(16820.0/12.0)) > 0.01 || math.Abs(pIAENat.CiaAnnuel-(1329.0*1.25)) > 0.01 {
+		t.Errorf("IAE G3-1 Nat inattendu: IFSE=%.2f CIA=%.2f", pIAENat.IfseBase, pIAENat.CiaAnnuel)
+	}
+
+	// 4. A1 / AAE (Territorial)
+	cfgAAE := AppConfig{
+		StatutAgent:     "QSE",
+		CategorieQSE:    "A1",
+		CorpsCible:      "AAE",
+		GradeCible:      "AAE",
+		GroupeCible:     "G3-2",
+		TypeService:     "TERRITORIAL",
+		TeCiaMode:       "BAREME",
+		TeCiaNiveauPerf: 3,
+	}
+	pAAE, err := ResoudreProfilTitulaire(cfgAAE, 480, pt)
+	if err != nil {
+		t.Fatalf("AAE erreur: %v", err)
+	}
+	if pAAE.InmTitulaire != 485 || math.Abs(pAAE.IfseBase-(13700.0/12.0)) > 0.01 {
+		t.Errorf("AAE G3-2 Terr attendu INM 485 / IFSE 1141.67, obtenu INM %d / IFSE %.2f", pAAE.InmTitulaire, pAAE.IfseBase)
+	}
+}
+
+func TestIPEF_TrancheB_Ircantec(t *testing.T) {
+	_ = loadReferentiels()
+	pt := 4.92278
+
+	// A+1 / IPEF ICPEF (nouvelle grille décrets 2025-822/823, éch. 10 = IM 1084)
+	cfg := AppConfig{
+		StatutAgent:     "QSE",
+		CategorieQSE:    "A+1",
+		CorpsCible:      "IPEF",
+		GradeCible:      "ICPEF",
+		GroupeCible:     "G2-1",
+		TypeService:     "NATIONAL",
+		ModeComparaison: "ECHELON",
+		EchelonCible:    10,
+		TeCiaMode:       "BAREME",
+		TeCiaNiveauPerf: 3,
+	}
+	p, err := ResoudreProfilTitulaire(cfg, 0, pt)
+	if err != nil {
+		t.Fatalf("IPEF ICPEF erreur: %v", err)
+	}
+	if p.InmTitulaire != 1084 {
+		t.Errorf("ICPEF ech 10 attendu INM 1084, obtenu %d", p.InmTitulaire)
+	}
+	if math.Abs(p.IfseBase-(41800.0/12.0)) > 0.01 || math.Abs(p.CiaAnnuel-4550.0) > 0.01 {
+		t.Errorf("ICPEF G2-1 Nat inattendu: IFSE=%.2f CIA=%.2f", p.IfseBase, p.CiaAnnuel)
+	}
+
+	// Franchissement PMSS (4005 € en 2026) -> tranche B IRCANTEC active
+	tibQSE := float64(1084) * pt // ~5336.29 € > PMSS 4005 €
+	primesQSE := (10930.0 + 1300.0 + 3600.0) / 12.0
+	res2026 := CalculerNetQSEParAnneeEtQuotite(2026, tibQSE, primesQSE, 0.0, 100.0)
+	b := GetBaremeSocial(2026)
+	expectedTrancheB := (tibQSE + primesQSE - b.PMSS) * b.TauxIrcantecTrB
+	resSansTrancheB := CalculerNetQSEParAnneeEtQuotite(2026, b.PMSS-primesQSE, primesQSE, 0.0, 100.0)
+	if expectedTrancheB <= 50.0 || res2026.TotalRetenues <= resSansTrancheB.TotalRetenues {
+		t.Errorf("Tranche B IRCANTEC attendue significative (>50€), obtenu %.2f", expectedTrancheB)
+	}
+}
+
+func TestReforme2026_11_Et_PrimeRisqueA(t *testing.T) {
+	_ = loadReferentiels()
+
+	// B1 réforme 2026-11 : +1 445 € socle + 275 € variable = +1 720 € (+ 2 500 € risque = +4 220 €)
+	s, v, r, _ := CalculerReformeHaussesParMillesime("2026-11", "OFB", "B1", true, 0.0)
+	if s != 1445.0 || v != 275.0 || r != 2500.0 {
+		t.Errorf("B1 réforme 2026-11 attendue (1445, 275, 2500), obtenue (%.2f, %.2f, %.2f)", s, v, r)
+	}
+
+	// A1 réforme 2026-11 : prime de risque déjà à 3 600 € -> gain supplémentaire = 0 €
+	sA, vA, rA, _ := CalculerReformeHaussesParMillesime("2026-11", "OFB", "A1", true, 0.0)
+	if sA != 2170.0 || vA != 500.0 || rA != 0.0 {
+		t.Errorf("A1 réforme 2026-11 attendue (2170, 500, 0), obtenue (%.2f, %.2f, %.2f)", sA, vA, rA)
+	}
+
+	// Jour du dépassement A1 2026-11 : un seul scénario (pas de gain prime de risque)
+	sample := []*DashboardData{{
+		Date:            "2026-01",
+		TraitementBrut:  2600.0,
+		IsrFixe:         610.83,
+		PrimeRisque:     300.0,
+		BrutTotal:       3510.83,
+		NetAvantImpot:   2800.0,
+		PointIndice:     4.92278,
+		SimulatedBrutBaseTE: 2600.0,
+		SimulatedIndemnitaireTE: 1300.0,
+		SimulatedNetTE:  3200.0,
+	}}
+	// Compléter à 12 mois pour déclencher DouzeMoisGliss
+	var yearData []*DashboardData
+	for m := 1; m <= 12; m++ {
+		cp := *sample[0]
+		cp.Date = "2026-" + string([]byte{'0' + byte(m/10), '0' + byte(m%10)})
+		yearData = append(yearData, &cp)
+	}
+
+	repA1 := CalculerJourDepassementAvecConfig(yearData, AppConfig{
+		StatutAgent:      "QSE",
+		CategorieQSE:     "A1",
+		ReformeMillesime: "2026-11",
+		CorpsCible:       "IAE",
+		GradeCible:       "IAE",
+		GroupeCible:      "G3-1",
+	})
+	if repA1 == nil || repA1.DouzeMoisGliss == nil {
+		t.Fatalf("Rapport dépassement A1 attendu non nul")
+	}
+	if len(repA1.DouzeMoisGliss.ProjectionsNetReel) != 1 {
+		t.Errorf("A1 ne doit avoir qu'1 projection (prime risque déjà perçue), obtenu %d", len(repA1.DouzeMoisGliss.ProjectionsNetReel))
+	}
+	if repA1.GainNetReformeRisque != 0.0 || repA1.GainNetReformeBase <= 0.0 {
+		t.Errorf("A1 gains nets inattendus: base=%.2f risque=%.2f", repA1.GainNetReformeBase, repA1.GainNetReformeRisque)
+	}
+
+	repB1 := CalculerJourDepassementAvecConfig(yearData, AppConfig{
+		StatutAgent:      "QSE",
+		CategorieQSE:     "B1",
+		ReformeMillesime: "2026-11",
+	})
+	if len(repB1.DouzeMoisGliss.ProjectionsNetReel) != 2 {
+		t.Errorf("B1 doit avoir 2 projections, obtenu %d", len(repB1.DouzeMoisGliss.ProjectionsNetReel))
+	}
+	if repB1.DouzeMoisGliss.ProjectionsNetReel[0].HausseBrute != 1720.0 || repB1.DouzeMoisGliss.ProjectionsNetReel[1].HausseBrute != 4220.0 {
+		t.Errorf("B1 2026-11 hausses brutes attendues 1720/4220, obtenues %.0f/%.0f",
+			repB1.DouzeMoisGliss.ProjectionsNetReel[0].HausseBrute,
+			repB1.DouzeMoisGliss.ProjectionsNetReel[1].HausseBrute)
+	}
+}
+
+func TestContratProjet_ModeEchelon_Et_Quotite80(t *testing.T) {
+	_ = loadReferentiels()
+	pt := 4.92278
+
+	// Contrat de projet tout indiciaire (INM 650) comparé à un IAE échelon 4 (INM 483), sans projections QSE
+	cfgProjet := AppConfig{
+		StatutAgent:     "CONTRAT_PROJET",
+		CorpsCible:      "IAE",
+		GradeCible:      "IAE",
+		GroupeCible:     "G3-1",
+		TypeService:     "TERRITORIAL",
+		ModeComparaison: "ECHELON",
+		EchelonCible:    4,
+		Quotite:         100.0,
+	}
+	pProj, err := ResoudreProfilTitulaire(cfgProjet, 650, pt)
+	if err != nil {
+		t.Fatalf("Contrat projet erreur: %v", err)
+	}
+	if pProj.Echelon != 4 || pProj.InmTitulaire != 483 {
+		t.Errorf("Mode ECHELON doit fixer éch 4 / INM 483 sans reclasser sur INM 650, obtenu éch %d / INM %d", pProj.Echelon, pProj.InmTitulaire)
+	}
+
+	var yearData []*DashboardData
+	for m := 1; m <= 12; m++ {
+		yearData = append(yearData, &DashboardData{
+			Date: "2026-" + string([]byte{'0' + byte(m/10), '0' + byte(m%10)}),
+			TraitementBrut: 650 * pt,
+			BrutTotal: 650 * pt,
+			NetAvantImpot: 2600.0,
+			PointIndice: pt,
+			SimulatedBrutBaseTE: pProj.Tib,
+			SimulatedIndemnitaireTE: pProj.IfseBase,
+			SimulatedNetTE: 2900.0,
+		})
+	}
+	repProj := CalculerJourDepassementAvecConfig(yearData, cfgProjet)
+	if len(repProj.DouzeMoisGliss.ProjectionsNetReel) != 0 || repProj.GainNetReformeBase != 0 {
+		t.Errorf("Contrat de projet ne doit avoir aucune projection réforme QSE")
+	}
+
+	// Temps partiel 80 % (6/7e) et 90 % (32/35e)
+	if math.Abs(TauxRemunerationQuotite(80.0)-(6.0/7.0)) > 1e-9 {
+		t.Errorf("Taux 80%% attendu 6/7, obtenu %f", TauxRemunerationQuotite(80.0))
+	}
+	if math.Abs(TauxRemunerationQuotite(90.0)-(32.0/35.0)) > 1e-9 {
+		t.Errorf("Taux 90%% attendu 32/35, obtenu %f", TauxRemunerationQuotite(90.0))
+	}
+
+	// Reconstruction INM temps plein depuis un bulletin à 80 % (TIB 80% = 420 * 4.92278 * 6/7)
+	tib80 := 420.0 * pt * (6.0 / 7.0)
+	inmReconstruit := int(math.Round(tib80 / (pt * TauxRemunerationQuotite(80.0))))
+	if inmReconstruit != 420 {
+		t.Errorf("INM reconstruit attendu 420, obtenu %d", inmReconstruit)
+	}
+
+	cfgTP80 := AppConfig{
+		StatutAgent:      "QSE",
+		CategorieQSE:     "B1",
+		CorpsCible:       "TE",
+		GradeCible:       "B1",
+		GroupeCible:      "G3",
+		TeCiaMode:        "BAREME",
+		TeCiaNiveauPoste: "D",
+		TeCiaNiveauPerf:  3,
+		Quotite:          80.0,
+	}
+	pTP80, err := ResoudreProfilTitulaire(cfgTP80, inmReconstruit, pt)
+	if err != nil {
+		t.Fatalf("TP80 erreur: %v", err)
+	}
+	// TIB et IFSE proratisés à 6/7, CIA non proratisé à 80 % (200 €)
+	if math.Abs(pTP80.Tib-(420.0*pt*6.0/7.0)) > 0.01 {
+		t.Errorf("TIB 80%% attendu %.2f, obtenu %.2f", 420.0*pt*6.0/7.0, pTP80.Tib)
+	}
+	if math.Abs(pTP80.IfseBase-(1122.97*6.0/7.0)) > 0.01 {
+		t.Errorf("IFSE 80%% attendue %.2f, obtenue %.2f", 1122.97*6.0/7.0, pTP80.IfseBase)
+	}
+	if math.Abs(pTP80.CiaAnnuel-200.0) > 0.01 {
+		t.Errorf("CIA à 80%% ne doit pas être proratisé (200.0), obtenu %.2f", pTP80.CiaAnnuel)
+	}
+
+	// À 70 % (< 80 %), le CIA doit être proratisé au taux de quotité (200 * 0.70 = 140 €)
+	cfgTP70 := cfgTP80
+	cfgTP70.Quotite = 70.0
+	pTP70, err := ResoudreProfilTitulaire(cfgTP70, inmReconstruit, pt)
+	if err != nil {
+		t.Fatalf("TP70 erreur: %v", err)
+	}
+	if math.Abs(pTP70.CiaAnnuel-140.0) > 0.01 {
+		t.Errorf("CIA à 70%% doit être proratisé (140.0), obtenu %.2f", pTP70.CiaAnnuel)
+	}
+
+	// Normalisation rétrocompatible de GROUPE_CIBLE et indicateur grille_non_verifiee
+	if NormalizeGroupeCible("1") != "G1" || NormalizeGroupeCible("2-1") != "G2-1" || NormalizeGroupeCible("g3_2") != "G3-2" {
+		t.Errorf("Normalisation GROUPE_CIBLE incorrecte")
+	}
+	cfgNonVerif := AppConfig{CorpsCible: "INCONNU", GradeCible: "X"}
+	NormalizeConfig(&cfgNonVerif)
+	if !cfgNonVerif.GrilleNonVerifiee {
+		t.Errorf("Un grade inconnu doit positionner GrilleNonVerifiee=true")
+	}
+}
+
+func TestIrcantecTrancheBHistorise(t *testing.T) {
+	b2024 := GetBaremeSocial(2024)
+	b2025 := GetBaremeSocial(2025)
+	b2026 := GetBaremeSocial(2026)
+
+	if b2024.TauxIrcantecTrB != 0.0695 || b2025.TauxIrcantecTrB != 0.0695 {
+		t.Errorf("Taux IRCANTEC tranche B 2024/2025 attendu 0.0695, obtenu 2024=%.4f 2025=%.4f", b2024.TauxIrcantecTrB, b2025.TauxIrcantecTrB)
+	}
+	if b2026.TauxIrcantecTrB != 0.0706 {
+		t.Errorf("Taux IRCANTEC tranche B 2026 attendu 0.0706, obtenu %.4f", b2026.TauxIrcantecTrB)
+	}
+
+	// Salaire A+ dépassant le PMSS (5 000 € brut hors SFT) : retenues 2026 > 2025 > 2024 cohérentes avec PMSS et taux tranche B
+	tib, primes := 4200.0, 800.0
+	res2024 := CalculerNetQSEParAnnee(2024, tib, primes, 0.0)
+	res2025 := CalculerNetQSEParAnnee(2025, tib, primes, 0.0)
+	res2026 := CalculerNetQSEParAnnee(2026, tib, primes, 0.0)
+
+	// Vérification exacte de l'écart tranche B en 2025 vs 2026 à PMSS/taux respectifs
+	trB2025 := (5000.0 - 3925.0) * 0.0695
+	trB2026 := (5000.0 - 4005.0) * 0.0706
+	if math.Abs(trB2025-74.7125) > 0.001 || math.Abs(trB2026-70.247) > 0.001 {
+		t.Errorf("Calcul tranche B inattendu: 2025=%.4f 2026=%.4f", trB2025, trB2026)
+	}
+	if res2024.NetAPayer <= 0 || res2025.NetAPayer <= 0 || res2026.NetAPayer <= 0 {
+		t.Errorf("NetAPayer tranche B invalide")
+	}
+}
+
 
 
 

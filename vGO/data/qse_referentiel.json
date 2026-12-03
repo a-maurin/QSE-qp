@@ -1,0 +1,356 @@
+{
+  "meta": {
+    "sources": [
+      "Note de gestion DGDR-DRH n° 2025-09 du 4 juin 2025 modifiée par la note DGDR-DRH n° 2025-21 du 15 décembre 2025 (application au 1er janvier 2025, dérogation encadrement supérieur au 1er janvier 2026)",
+      "Décision DGDR-DRH n° 2021-46 du 3 décembre 2021 (fonctions ouvrant droit à la part sujétion)",
+      "Propositions ministérielles QSE de juillet 2026 (reforme_2026_07, non-régression v0.1.1)",
+      "Note de cadrage du 6 novembre 2026 et support du 16 novembre 2026 (reforme_2026_11, barèmes OFB actualisés)"
+    ],
+    "paliers_part_variable": {
+      "1": 0.0,
+      "2": 0.5,
+      "3": 1.0,
+      "4": 1.25,
+      "5": 1.5
+    },
+    "regles_proratisation_isr": {
+      "isr_fixe_et_sujetion": "Proratisées au temps de présence et à la quotité de travail",
+      "part_variable": "Condition d'ancienneté de 6 mois sur l'année civile ; non proratisée si quotité >= 80% ou temps partiel thérapeutique ; proratisée si quotité < 80% ou congé de grave maladie"
+    },
+    "indemnites_specifiques": {
+      "prime_risque_actuelle_A": 3600.0,
+      "indemnite_service_nuit_horaire": 4.81
+    },
+    "note_prime_risque": "En catégorie A et A+, les agents commissionnés et assermentés perçoivent déjà 3 600 €/an dans le QSE actuel (note 2025-21) : gain_prime_risque = 0 € lors de la réforme, contrairement aux catégories B (+2 500 €) et C (+1 800 €)."
+  },
+  "categories": {
+    "C1": {
+      "code": "C1",
+      "libelle": "Agent administratif ou technique (catégorie C, 1er niveau)",
+      "categorie_statutaire": "C",
+      "corps_titulaire_defaut": "AAAE_ATAE",
+      "grade_titulaire_defaut": "C1",
+      "corps_titulaires_compatibles": [
+        "AAAE_ATAE",
+        "ATE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 4200.0,
+        "part_sujetion": 300.0,
+        "part_variable_ref": 200.0,
+        "part_variable_plafond_gestion": 450.0,
+        "plafond_reglementaire": 6600.0,
+        "complement_max_avec_sujetion": 1650.0,
+        "complement_max_sans_sujetion": 1950.0,
+        "prime_risque_actuelle": 0.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 1375.0,
+        "hausse_socle_pnx": 1575.0,
+        "hausse_part_variable": 235.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 1800.0,
+        "gain_prime_risque": 1800.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 5570.0,
+        "hausse_socle_ofb": 1370.0,
+        "part_variable_ref": 435.0,
+        "hausse_part_variable": 235.0,
+        "part_variable_max": 1200.0,
+        "plafond_reglementaire": 12600.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 1800.0,
+        "gain_prime_risque": 1800.0
+      }
+    },
+    "C2": {
+      "code": "C2",
+      "libelle": "Agent technique principal (catégorie C, 2e niveau)",
+      "categorie_statutaire": "C",
+      "corps_titulaire_defaut": "AAAE_ATAE",
+      "grade_titulaire_defaut": "C2",
+      "corps_titulaires_compatibles": [
+        "AAAE_ATAE",
+        "ATE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 5130.0,
+        "part_sujetion": 300.0,
+        "part_variable_ref": 300.0,
+        "part_variable_plafond_gestion": 600.0,
+        "plafond_reglementaire": 6800.0,
+        "complement_max_avec_sujetion": 770.0,
+        "complement_max_sans_sujetion": 1070.0,
+        "prime_risque_actuelle": 0.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 445.0,
+        "hausse_socle_pnx": 625.0,
+        "hausse_part_variable": 135.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 1800.0,
+        "gain_prime_risque": 1800.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 6500.0,
+        "hausse_socle_ofb": 1370.0,
+        "part_variable_ref": 435.0,
+        "hausse_part_variable": 135.0,
+        "part_variable_max": 1200.0,
+        "plafond_reglementaire": 12600.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 1800.0,
+        "gain_prime_risque": 1800.0
+      }
+    },
+    "B1": {
+      "code": "B1",
+      "libelle": "Technicien / Secrétaire d'administration (catégorie B, 1er niveau)",
+      "categorie_statutaire": "B",
+      "corps_titulaire_defaut": "TE",
+      "grade_titulaire_defaut": "B1",
+      "corps_titulaires_compatibles": [
+        "TE",
+        "TSDD",
+        "SACDD"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 5480.0,
+        "part_sujetion": 400.0,
+        "part_variable_ref": 400.0,
+        "part_variable_plafond_gestion": 750.0,
+        "plafond_reglementaire": 12500.0,
+        "complement_max_avec_sujetion": 5870.0,
+        "complement_max_sans_sujetion": 6270.0,
+        "prime_risque_actuelle": 0.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 545.0,
+        "hausse_socle_pnx": 725.0,
+        "hausse_part_variable": 275.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 2500.0,
+        "gain_prime_risque": 2500.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 6925.0,
+        "hausse_socle_ofb": 1445.0,
+        "part_variable_ref": 675.0,
+        "hausse_part_variable": 275.0,
+        "part_variable_max": 2185.0,
+        "plafond_reglementaire": 18200.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 2500.0,
+        "gain_prime_risque": 2500.0
+      }
+    },
+    "B2": {
+      "code": "B2",
+      "libelle": "Technicien supérieur / Spécialiste (catégorie B, 2e niveau)",
+      "categorie_statutaire": "B",
+      "corps_titulaire_defaut": "TE",
+      "grade_titulaire_defaut": "B2",
+      "corps_titulaires_compatibles": [
+        "TE",
+        "TSDD",
+        "SACDD"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 5950.0,
+        "part_sujetion": 500.0,
+        "part_variable_ref": 500.0,
+        "part_variable_plafond_gestion": 800.0,
+        "plafond_reglementaire": 13000.0,
+        "complement_max_avec_sujetion": 5750.0,
+        "complement_max_sans_sujetion": 6250.0,
+        "prime_risque_actuelle": 0.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 475.0,
+        "hausse_socle_pnx": 625.0,
+        "hausse_part_variable": 175.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 2500.0,
+        "gain_prime_risque": 2500.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 7325.0,
+        "hausse_socle_ofb": 1375.0,
+        "part_variable_ref": 675.0,
+        "hausse_part_variable": 175.0,
+        "part_variable_max": 2380.0,
+        "plafond_reglementaire": 19860.0,
+        "prime_risque_actuelle": 0.0,
+        "prime_risque_reforme": 2500.0,
+        "gain_prime_risque": 2500.0
+      }
+    },
+    "A1": {
+      "code": "A1",
+      "libelle": "Cadre / Chargé de mission (catégorie A, 1er niveau)",
+      "categorie_statutaire": "A",
+      "corps_titulaire_defaut": "IAE",
+      "grade_titulaire_defaut": "IAE",
+      "corps_titulaires_compatibles": [
+        "IAE",
+        "ITPE",
+        "AAE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 7330.0,
+        "part_sujetion": 800.0,
+        "part_variable_ref": 800.0,
+        "part_variable_plafond_gestion": 1300.0,
+        "plafond_reglementaire": 20000.0,
+        "complement_max_avec_sujetion": 10570.0,
+        "complement_max_sans_sujetion": 11370.0,
+        "prime_risque_actuelle": 3600.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 2170.0,
+        "hausse_socle_pnx": 2300.0,
+        "hausse_part_variable": 500.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 9500.0,
+        "hausse_socle_ofb": 2170.0,
+        "part_variable_ref": 1300.0,
+        "hausse_part_variable": 500.0,
+        "part_variable_max": 4500.0,
+        "plafond_reglementaire": 47400.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      }
+    },
+    "A2": {
+      "code": "A2",
+      "libelle": "Cadre supérieur / Chef de service (catégorie A, 2e niveau)",
+      "categorie_statutaire": "A",
+      "corps_titulaire_defaut": "IAE",
+      "grade_titulaire_defaut": "IDAE",
+      "corps_titulaires_compatibles": [
+        "IAE",
+        "ITPE",
+        "AAE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 10930.0,
+        "part_sujetion": 1300.0,
+        "part_variable_ref": 1100.0,
+        "part_variable_plafond_gestion": 1800.0,
+        "plafond_reglementaire": 25000.0,
+        "complement_max_avec_sujetion": 10970.0,
+        "complement_max_sans_sujetion": 12270.0,
+        "prime_risque_actuelle": 3600.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 2570.0,
+        "hausse_socle_pnx": 2700.0,
+        "hausse_part_variable": 335.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 13500.0,
+        "hausse_socle_ofb": 2570.0,
+        "part_variable_ref": 1435.0,
+        "hausse_part_variable": 335.0,
+        "part_variable_max": 5670.0,
+        "plafond_reglementaire": 55200.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      }
+    },
+    "A+1": {
+      "code": "A+1",
+      "libelle": "Cadre dirigeant / Expert de haut niveau (catégorie A+, 1er niveau)",
+      "categorie_statutaire": "A+",
+      "corps_titulaire_defaut": "IPEF",
+      "grade_titulaire_defaut": "ICPEF",
+      "corps_titulaires_compatibles": [
+        "IPEF",
+        "IAE",
+        "ITPE",
+        "AAE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 10930.0,
+        "part_sujetion": 1300.0,
+        "part_variable_ref": 1200.0,
+        "part_variable_plafond_gestion": 1800.0,
+        "plafond_reglementaire": 48000.0,
+        "complement_max_avec_sujetion": 33970.0,
+        "complement_max_sans_sujetion": 35270.0,
+        "prime_risque_actuelle": 3600.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 4070.0,
+        "hausse_socle_pnx": 4200.0,
+        "hausse_part_variable": 800.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 15000.0,
+        "hausse_socle_ofb": 4070.0,
+        "part_variable_ref": 2000.0,
+        "hausse_part_variable": 800.0,
+        "part_variable_max": 8820.0,
+        "plafond_reglementaire": 58260.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      }
+    },
+    "A+2": {
+      "code": "A+2",
+      "libelle": "Directeur / Haut dirigeant (catégorie A+, 2e niveau)",
+      "categorie_statutaire": "A+",
+      "corps_titulaire_defaut": "IPEF",
+      "grade_titulaire_defaut": "IGPEF",
+      "corps_titulaires_compatibles": [
+        "IPEF",
+        "IAE",
+        "ITPE",
+        "AAE"
+      ],
+      "actuel_2025": {
+        "socle_ofb": 12930.0,
+        "part_sujetion": 1400.0,
+        "part_variable_ref": 1300.0,
+        "part_variable_plafond_gestion": 2000.0,
+        "plafond_reglementaire": 54000.0,
+        "complement_max_avec_sujetion": 37670.0,
+        "complement_max_sans_sujetion": 39070.0,
+        "prime_risque_actuelle": 3600.0
+      },
+      "reforme_2026_07": {
+        "hausse_socle_ofb": 5170.0,
+        "hausse_socle_pnx": 5300.0,
+        "hausse_part_variable": 3700.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      },
+      "reforme_2026_11": {
+        "socle_ofb": 18100.0,
+        "hausse_socle_ofb": 5170.0,
+        "part_variable_ref": 5000.0,
+        "hausse_part_variable": 3700.0,
+        "part_variable_max": 10080.0,
+        "plafond_reglementaire": 67200.0,
+        "prime_risque_actuelle": 3600.0,
+        "prime_risque_reforme": 3600.0,
+        "gain_prime_risque": 0.0
+      }
+    }
+  }
+}

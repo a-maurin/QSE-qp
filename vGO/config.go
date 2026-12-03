@@ -52,14 +52,167 @@ func resolveConfigPath() string {
 	return "config.txt"
 }
 
+func defaultAppConfig() AppConfig {
+	return AppConfig{
+		Etablissement:         "OFB",
+		StatutAgent:           "QSE",
+		CategorieQSE:          "B1",
+		CorpsCible:            "TE",
+		GradeCible:            "B1",
+		GroupeCible:           "G3",
+		TypeService:           "TERRITORIAL",
+		ModeComparaison:       "INM",
+		EchelonCible:          1,
+		Quotite:               100.0,
+		ReformeMillesime:      "2026-11",
+		TeGradeCible:          "B1",
+		TeGroupeCible:         3,
+		TeComplement:          "NONE",
+		TeCiaMode:             "BAREME",
+		TeCiaNiveauPoste:      "D",
+		TeCiaNiveauPerf:       3,
+		TeTauxNet:             0.8144,
+		TeCiaAnnuel:           200.0,
+		ExclureSft:            true,
+		AjusterAcompte:        true,
+		ReformeHausseSocle:    1445.0,
+		ReformeHausseVariable: 275.0,
+		ReformePrimeRisque:    false,
+		ReformeModulation:     0.0,
+		Corrections:           make(map[string]ManualCorrection),
+	}
+}
+
+// NormalizeConfig assure la cohérence et la rétrocompatibilité entre champs v0.1.1 (TE_*) et v0.2.
+func NormalizeConfig(cfg *AppConfig) {
+	ensureReferentielsLoaded()
+	if cfg.Etablissement == "" {
+		cfg.Etablissement = "OFB"
+	} else {
+		cfg.Etablissement = strings.ToUpper(strings.TrimSpace(cfg.Etablissement))
+	}
+	switch strings.ToUpper(strings.TrimSpace(cfg.StatutAgent)) {
+	case "QSE", "DECRET_86_83", "CONTRAT_PROJET":
+		cfg.StatutAgent = strings.ToUpper(strings.TrimSpace(cfg.StatutAgent))
+	default:
+		cfg.StatutAgent = "QSE"
+	}
+	cfg.CategorieQSE = strings.ToUpper(strings.TrimSpace(cfg.CategorieQSE))
+	if cfg.CategorieQSE == "" {
+		cfg.CategorieQSE = "B1"
+	}
+
+	cfg.CorpsCible = strings.ToUpper(strings.TrimSpace(cfg.CorpsCible))
+	if cfg.CorpsCible == "" {
+		cfg.CorpsCible = "TE"
+	}
+
+	// Résolution rétrocompatible du grade cible
+	cfg.GradeCible = strings.ToUpper(strings.TrimSpace(cfg.GradeCible))
+	cfg.TeGradeCible = strings.ToUpper(strings.TrimSpace(cfg.TeGradeCible))
+	if cfg.GradeCible == "" {
+		if cfg.TeGradeCible != "" {
+			cfg.GradeCible = cfg.TeGradeCible
+		} else if cfg.CorpsCible == "TE" {
+			cfg.GradeCible = "B1"
+		}
+	}
+	if cfg.CorpsCible == "TE" {
+		switch cfg.GradeCible {
+		case "TE", "":
+			cfg.GradeCible = "B1"
+		case "TSE":
+			cfg.GradeCible = "B2"
+		case "CTE":
+			cfg.GradeCible = "B3"
+		}
+		cfg.TeGradeCible = cfg.GradeCible
+	} else if cfg.TeGradeCible == "" {
+		cfg.TeGradeCible = "B1"
+	}
+
+	// Résolution rétrocompatible du groupe cible
+	if strings.TrimSpace(cfg.GroupeCible) != "" {
+		cfg.GroupeCible = NormalizeGroupeCible(cfg.GroupeCible)
+	} else if cfg.TeGroupeCible >= 1 && cfg.TeGroupeCible <= 4 {
+		cfg.GroupeCible = fmt.Sprintf("G%d", cfg.TeGroupeCible)
+	} else {
+		cfg.GroupeCible = "G3"
+	}
+	if cfg.TeGroupeCible < 1 || cfg.TeGroupeCible > 3 {
+		maj := groupeMajorInt(cfg.GroupeCible)
+		if maj > 3 {
+			maj = 3
+		}
+		cfg.TeGroupeCible = maj
+	}
+
+	switch strings.ToUpper(strings.TrimSpace(cfg.TypeService)) {
+	case "NATIONAL":
+		cfg.TypeService = "NATIONAL"
+	default:
+		cfg.TypeService = "TERRITORIAL"
+	}
+
+	switch strings.ToUpper(strings.TrimSpace(cfg.ModeComparaison)) {
+	case "ECHELON":
+		cfg.ModeComparaison = "ECHELON"
+	default:
+		cfg.ModeComparaison = "INM"
+	}
+	if cfg.EchelonCible <= 0 {
+		cfg.EchelonCible = 1
+	}
+	if cfg.Quotite <= 0 || cfg.Quotite > 100.0 {
+		cfg.Quotite = 100.0
+	}
+	switch strings.TrimSpace(cfg.ReformeMillesime) {
+	case "2026-07", "2026_07":
+		cfg.ReformeMillesime = "2026-07"
+	default:
+		cfg.ReformeMillesime = "2026-11"
+	}
+
+	if cfg.TeComplement == "" {
+		cfg.TeComplement = "NONE"
+	} else {
+		cfg.TeComplement = strings.ToUpper(strings.TrimSpace(cfg.TeComplement))
+	}
+	if cfg.TeCiaMode == "" {
+		cfg.TeCiaMode = "BAREME"
+	} else {
+		cfg.TeCiaMode = strings.ToUpper(strings.TrimSpace(cfg.TeCiaMode))
+	}
+	if cfg.TeCiaNiveauPoste == "" {
+		cfg.TeCiaNiveauPoste = "D"
+	} else {
+		cfg.TeCiaNiveauPoste = strings.ToUpper(strings.TrimSpace(cfg.TeCiaNiveauPoste))
+	}
+	if cfg.TeCiaNiveauPerf < 1 || cfg.TeCiaNiveauPerf > 5 {
+		cfg.TeCiaNiveauPerf = 3
+	}
+
+	cfg.GrilleNonVerifiee = !isGradeVerifie100Pct(cfg.CorpsCible, cfg.GradeCible)
+}
+
 func saveConfig(config AppConfig) error {
+	NormalizeConfig(&config)
 	var sb strings.Builder
 	sb.WriteString("# Configuration Salarié & Application QSE-qp\n\n")
 	if config.DownloadsDir != "" {
 		sb.WriteString(fmt.Sprintf("DOWNLOADS_DIR=%s\n", config.DownloadsDir))
 	}
 	sb.WriteString(fmt.Sprintf("ETABLISSEMENT=%s\n", config.Etablissement))
+	sb.WriteString(fmt.Sprintf("STATUT_AGENT=%s\n", config.StatutAgent))
 	sb.WriteString(fmt.Sprintf("CATEGORIE_QSE=%s\n", config.CategorieQSE))
+	sb.WriteString(fmt.Sprintf("CORPS_CIBLE=%s\n", config.CorpsCible))
+	sb.WriteString(fmt.Sprintf("GRADE_CIBLE=%s\n", config.GradeCible))
+	sb.WriteString(fmt.Sprintf("GROUPE_CIBLE=%s\n", config.GroupeCible))
+	sb.WriteString(fmt.Sprintf("TYPE_SERVICE=%s\n", config.TypeService))
+	sb.WriteString(fmt.Sprintf("MODE_COMPARAISON=%s\n", config.ModeComparaison))
+	sb.WriteString(fmt.Sprintf("ECHELON_CIBLE=%d\n", config.EchelonCible))
+	sb.WriteString(fmt.Sprintf("QUOTITE=%.2f\n", config.Quotite))
+	sb.WriteString(fmt.Sprintf("REFORME_MILLESIME=%s\n", config.ReformeMillesime))
 	sb.WriteString(fmt.Sprintf("TE_GRADE_CIBLE=%s\n", config.TeGradeCible))
 	sb.WriteString(fmt.Sprintf("TE_GROUPE_CIBLE=%d\n", config.TeGroupeCible))
 	sb.WriteString(fmt.Sprintf("TE_COMPLEMENT=%s\n", config.TeComplement))
@@ -108,34 +261,21 @@ func saveConfig(config AppConfig) error {
 }
 
 func readConfig() AppConfig {
-	config := AppConfig{
-		Etablissement:         "OFB",
-		CategorieQSE:          "B1",
-		TeGradeCible:          "B1",
-		TeGroupeCible:         3,
-		TeComplement:          "NONE",
-		TeCiaMode:             "BAREME",
-		TeCiaNiveauPoste:      "D",
-		TeCiaNiveauPerf:       3,
-		TeTauxNet:             0.8144,
-		TeCiaAnnuel:           200.0,
-		ExclureSft:            true,
-		AjusterAcompte:        true,
-		ReformeHausseSocle:    545.0,
-		ReformeHausseVariable: 275.0,
-		ReformePrimeRisque:    false,
-		ReformeModulation:     0.0,
-		Corrections:           make(map[string]ManualCorrection),
-	}
+	config := defaultAppConfig()
 
 	configPath := resolveConfigPath()
 	content, err := os.ReadFile(configPath)
 	if err != nil {
+		NormalizeConfig(&config)
 		_ = saveConfig(config)
 		return config
 	}
 
 	migrated := false
+	hasGradeCible := false
+	hasGroupeCible := false
+	hasTeGrade := false
+	hasTeGroupe := false
 	lines := strings.Split(string(content), "\n")
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -162,10 +302,51 @@ func readConfig() AppConfig {
 			if valUpper == "OFB" || valUpper == "PNX_CONSERVATOIRE" || valUpper == "PNX" || valUpper == "CONSERVATOIRE" {
 				config.Etablissement = valUpper
 			}
+		case "STATUT_AGENT":
+			valUpper := strings.ToUpper(val)
+			if valUpper == "QSE" || valUpper == "DECRET_86_83" || valUpper == "CONTRAT_PROJET" {
+				config.StatutAgent = valUpper
+			}
 		case "CATEGORIE_QSE":
 			valUpper := strings.ToUpper(val)
 			if _, ok := ReformeBaremes[valUpper]; ok {
 				config.CategorieQSE = valUpper
+			}
+		case "CORPS_CIBLE":
+			if val != "" {
+				config.CorpsCible = strings.ToUpper(val)
+			}
+		case "GRADE_CIBLE":
+			if val != "" {
+				config.GradeCible = strings.ToUpper(val)
+				hasGradeCible = true
+			}
+		case "GROUPE_CIBLE":
+			if val != "" {
+				config.GroupeCible = NormalizeGroupeCible(val)
+				hasGroupeCible = true
+			}
+		case "TYPE_SERVICE":
+			valUpper := strings.ToUpper(val)
+			if valUpper == "NATIONAL" || valUpper == "TERRITORIAL" {
+				config.TypeService = valUpper
+			}
+		case "MODE_COMPARAISON":
+			valUpper := strings.ToUpper(val)
+			if valUpper == "INM" || valUpper == "ECHELON" {
+				config.ModeComparaison = valUpper
+			}
+		case "ECHELON_CIBLE":
+			if e, err := strconv.Atoi(val); err == nil && e > 0 {
+				config.EchelonCible = e
+			}
+		case "QUOTITE":
+			if q, err := strconv.ParseFloat(val, 64); err == nil && q > 0 && q <= 100 {
+				config.Quotite = q
+			}
+		case "REFORME_MILLESIME":
+			if val == "2026-07" || val == "2026-11" || val == "2026_11" {
+				config.ReformeMillesime = strings.ReplaceAll(val, "_", "-")
 			}
 		case "REFORME_PRIME_RISQUE":
 			if b, err := strconv.ParseBool(val); err == nil {
@@ -180,6 +361,7 @@ func readConfig() AppConfig {
 			if valUpper == "TE" {
 				config.TeGradeCible = "B1"
 				migrated = true
+				hasTeGrade = true
 			} else if valUpper == "B1" || valUpper == "B2" || valUpper == "B3" || valUpper == "TSE" || valUpper == "CTE" {
 				if valUpper == "TSE" {
 					valUpper = "B2"
@@ -188,14 +370,16 @@ func readConfig() AppConfig {
 					valUpper = "B3"
 				}
 				config.TeGradeCible = valUpper
+				hasTeGrade = true
 			}
 		case "TE_GROUPE_CIBLE":
 			if g, err := strconv.Atoi(val); err == nil && (g == 1 || g == 2 || g == 3) {
 				config.TeGroupeCible = g
+				hasTeGroupe = true
 			}
 		case "TE_COMPLEMENT":
 			valUpper := strings.ToUpper(val)
-			if valUpper == "NONE" || valUpper == "IDF" || valUpper == "BMI" {
+			if valUpper == "NONE" || valUpper == "IDF" || valUpper == "BMI" || valUpper == "GUYANE" || valUpper == "CORSE" || valUpper == "REFERENT_THEMATIQUE" {
 				config.TeComplement = valUpper
 			}
 		case "TE_CIA_MODE":
@@ -304,6 +488,14 @@ func readConfig() AppConfig {
 			}
 		}
 	}
+
+	if !hasGradeCible && hasTeGrade && config.CorpsCible == "TE" {
+		config.GradeCible = config.TeGradeCible
+	}
+	if !hasGroupeCible && hasTeGroupe {
+		config.GroupeCible = fmt.Sprintf("G%d", config.TeGroupeCible)
+	}
+	NormalizeConfig(&config)
 
 	if len(config.Primes) == 0 {
 		config.Primes = []PrimeConfig{

@@ -24,6 +24,7 @@ copy vGO\QSE-qp.exe QSE-qp_pack\vGO\ >nul
 copy vGO\config.txt.dist QSE-qp_pack\vGO\config.txt >nul
 copy vGO\template.html QSE-qp_pack\vGO\ >nul
 copy vGO\grille_te.csv QSE-qp_pack\vGO\ >nul
+xcopy /E /I /Y vGO\data QSE-qp_pack\vGO\data >nul
 
 echo Creation de l'archive QSE-qp_pack.zip...
 powershell -Command "Compress-Archive -Path 'QSE-qp_pack\*' -DestinationPath 'QSE-qp_pack.zip' -Force"

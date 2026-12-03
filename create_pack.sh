@@ -30,6 +30,7 @@ chmod +x QSE-qp_pack/vGO/QSE-qp
 cp vGO/config.txt.dist QSE-qp_pack/vGO/config.txt
 cp vGO/template.html QSE-qp_pack/vGO/
 cp vGO/grille_te.csv QSE-qp_pack/vGO/
+cp -r vGO/data QSE-qp_pack/vGO/data
 
 echo "Création de l'archive QSE-qp_pack.zip..."
 zip -r QSE-qp_pack.zip QSE-qp_pack > /dev/null
