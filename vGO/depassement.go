@@ -350,7 +350,9 @@ func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfi
 	return report
 }
 
-// CalculerJourDepassement conserve la signature v0.1.1 avec le profil par défaut (QSE B1 / TE).
+// CalculerJourDepassement conserve la signature v0.1.1 avec le profil par défaut (QSE B1 / TE, réforme 2026-07).
 func CalculerJourDepassement(allData []*DashboardData) *JourDepassementReport {
-	return CalculerJourDepassementAvecConfig(allData, defaultAppConfig())
+	cfg := defaultAppConfig()
+	cfg.ReformeMillesime = "2026-07"
+	return CalculerJourDepassementAvecConfig(allData, cfg)
 }

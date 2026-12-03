@@ -413,6 +413,8 @@ func writeDashboardHTML(htmlContent string) {
 }
 
 func generateHTML(config AppConfig, overrides SimulationOverrides) string {
+	ensureReferentielsLoaded()
+	NormalizeConfig(&config)
 	allData := recalculateAllData(cachedRawData, config, overrides)
 	simProsp := computeSimulationProspective(allData, config, overrides)
 	depassement := CalculerJourDepassementAvecConfig(allData, config)
@@ -433,6 +435,12 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 	grilleJsonData, _ := json.Marshal(grilleTE)
 	grilleJsonStr := string(grilleJsonData)
 
+	refMu.RLock()
+	qseRefJsonData, _ := json.Marshal(qseRef)
+	rifseepJsonData, _ := json.Marshal(rifseepRef)
+	grillesJsonData, _ := json.Marshal(grillesRef)
+	refMu.RUnlock()
+
 	simProspJsonData, _ := json.Marshal(simProsp)
 	depassementJsonData, _ := json.Marshal(depassement)
 
@@ -447,16 +455,29 @@ func generateHTML(config AppConfig, overrides SimulationOverrides) string {
 		readmeContent = strings.ReplaceAll(readmeContent, "`", "\\`")
 	}
 
-	reFormatter := regexp.MustCompile(`\{\s*\{\s*([A-Z_]+)\s*\}\s*\}`)
+	reFormatter := regexp.MustCompile(`\{\s*\{\s*([A-Z0-9_]+)\s*\}\s*\}`)
 	cleanTemplate := reFormatter.ReplaceAllString(htmlTemplate, "{{$1}}")
 
 	updatedHtml := strings.Replace(cleanTemplate, "{{RAW_DATA}}", "\n    "+newJsonStr, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{GRILLE_TE_JSON}}", grilleJsonStr, 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{QSE_REFERENTIEL_JSON}}", string(qseRefJsonData), 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{RIFSEEP_OFB_JSON}}", string(rifseepJsonData), 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{GRILLES_INDICIAIRES_JSON}}", string(grillesJsonData), 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{SIMULATION_PROSPECTIVE_JSON}}", string(simProspJsonData), 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{JOUR_DEPASSEMENT_JSON}}", string(depassementJsonData), 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{README_CONTENT}}", readmeContent, 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{TE_GRADE_CIBLE}}", config.TeGradeCible, 1)
-	updatedHtml = strings.Replace(updatedHtml, "{{TE_GROUPE_CIBLE}}", strconv.Itoa(config.TeGroupeCible), 1)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{STATUT_AGENT}}", config.StatutAgent)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{CORPS_CIBLE}}", config.CorpsCible)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GRADE_CIBLE}}", config.GradeCible)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GROUPE_CIBLE}}", config.GroupeCible)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{TYPE_SERVICE}}", config.TypeService)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{MODE_COMPARAISON}}", config.ModeComparaison)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{ECHELON_CIBLE}}", strconv.Itoa(config.EchelonCible))
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{QUOTITE}}", fmt.Sprintf("%.2f", config.Quotite))
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{REFORME_MILLESIME}}", config.ReformeMillesime)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GRILLE_NON_VERIFIEE}}", strconv.FormatBool(config.GrilleNonVerifiee))
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{TE_GRADE_CIBLE}}", config.TeGradeCible)
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{TE_GROUPE_CIBLE}}", strconv.Itoa(config.TeGroupeCible))
 	updatedHtml = strings.Replace(updatedHtml, "{{TE_COMPLEMENT}}", config.TeComplement, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{TE_CIA_MODE}}", config.TeCiaMode, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{TE_CIA_NIVEAU_POSTE}}", config.TeCiaNiveauPoste, 1)
@@ -669,6 +690,7 @@ func setupRouter() *http.ServeMux {
 		simProsp := computeSimulationProspective(realData, currentConfig, currentOverrides)
 		depassement := CalculerJourDepassementAvecConfig(realData, currentConfig)
 
+		refMu.RLock()
 		data := map[string]interface{}{
 			"config":                 currentConfig,
 			"overrides":              currentOverrides,
@@ -676,7 +698,11 @@ func setupRouter() *http.ServeMux {
 			"simulation_prospective": simProsp,
 			"jour_depassement":       depassement,
 			"grilleTE":               grilleTE,
+			"qse_referentiel":        qseRef,
+			"rifseep_ofb":            rifseepRef,
+			"grilles_indiciaires":    grillesRef,
 		}
+		refMu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(data)
 	})

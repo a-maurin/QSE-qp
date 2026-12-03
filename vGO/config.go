@@ -64,7 +64,7 @@ func defaultAppConfig() AppConfig {
 		ModeComparaison:       "INM",
 		EchelonCible:          1,
 		Quotite:               100.0,
-		ReformeMillesime:      "2026-07",
+		ReformeMillesime:      "2026-11",
 		TeGradeCible:          "B1",
 		TeGroupeCible:         3,
 		TeComplement:          "NONE",
@@ -75,7 +75,7 @@ func defaultAppConfig() AppConfig {
 		TeCiaAnnuel:           200.0,
 		ExclureSft:            true,
 		AjusterAcompte:        true,
-		ReformeHausseSocle:    545.0,
+		ReformeHausseSocle:    1445.0,
 		ReformeHausseVariable: 275.0,
 		ReformePrimeRisque:    false,
 		ReformeModulation:     0.0,
@@ -167,10 +167,10 @@ func NormalizeConfig(cfg *AppConfig) {
 		cfg.Quotite = 100.0
 	}
 	switch strings.TrimSpace(cfg.ReformeMillesime) {
-	case "2026-11", "2026_11":
-		cfg.ReformeMillesime = "2026-11"
-	default:
+	case "2026-07", "2026_07":
 		cfg.ReformeMillesime = "2026-07"
+	default:
+		cfg.ReformeMillesime = "2026-11"
 	}
 
 	if cfg.TeComplement == "" {

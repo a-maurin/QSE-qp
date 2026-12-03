@@ -106,6 +106,17 @@ func (e *EchelonIfseMensuel) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+func (e EchelonIfseMensuel) MarshalJSON() ([]byte, error) {
+	out := make(map[string]interface{}, len(e.Groupes)+1)
+	for k, v := range e.Groupes {
+		out[k] = v
+	}
+	if len(e.Annuel) > 0 {
+		out["annuel_note_2022_23"] = e.Annuel
+	}
+	return json.Marshal(out)
+}
+
 type RifseepGrade struct {
 	Code               string                         `json:"code"`
 	Libelle            string                         `json:"libelle"`

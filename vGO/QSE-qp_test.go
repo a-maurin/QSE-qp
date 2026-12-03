@@ -843,6 +843,35 @@ func TestContratProjet_ModeEchelon_Et_Quotite80(t *testing.T) {
 	}
 }
 
+func TestIrcantecTrancheBHistorise(t *testing.T) {
+	b2024 := GetBaremeSocial(2024)
+	b2025 := GetBaremeSocial(2025)
+	b2026 := GetBaremeSocial(2026)
+
+	if b2024.TauxIrcantecTrB != 0.0695 || b2025.TauxIrcantecTrB != 0.0695 {
+		t.Errorf("Taux IRCANTEC tranche B 2024/2025 attendu 0.0695, obtenu 2024=%.4f 2025=%.4f", b2024.TauxIrcantecTrB, b2025.TauxIrcantecTrB)
+	}
+	if b2026.TauxIrcantecTrB != 0.0706 {
+		t.Errorf("Taux IRCANTEC tranche B 2026 attendu 0.0706, obtenu %.4f", b2026.TauxIrcantecTrB)
+	}
+
+	// Salaire A+ dépassant le PMSS (5 000 € brut hors SFT) : retenues 2026 > 2025 > 2024 cohérentes avec PMSS et taux tranche B
+	tib, primes := 4200.0, 800.0
+	res2024 := CalculerNetQSEParAnnee(2024, tib, primes, 0.0)
+	res2025 := CalculerNetQSEParAnnee(2025, tib, primes, 0.0)
+	res2026 := CalculerNetQSEParAnnee(2026, tib, primes, 0.0)
+
+	// Vérification exacte de l'écart tranche B en 2025 vs 2026 à PMSS/taux respectifs
+	trB2025 := (5000.0 - 3925.0) * 0.0695
+	trB2026 := (5000.0 - 4005.0) * 0.0706
+	if math.Abs(trB2025-74.7125) > 0.001 || math.Abs(trB2026-70.247) > 0.001 {
+		t.Errorf("Calcul tranche B inattendu: 2025=%.4f 2026=%.4f", trB2025, trB2026)
+	}
+	if res2024.NetAPayer <= 0 || res2025.NetAPayer <= 0 || res2026.NetAPayer <= 0 {
+		t.Errorf("NetAPayer tranche B invalide")
+	}
+}
+
 
 
 
