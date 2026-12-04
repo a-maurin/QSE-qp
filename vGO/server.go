@@ -50,6 +50,9 @@ var embeddedChartJS string
 //go:embed assets/marked.min.js
 var embeddedMarkedJS string
 
+//go:embed assets/payroll.js
+var embeddedPayrollJS string
+
 var (
 	ipcData = map[string]float64{
 		"2024-01": 97.78, "2024-02": 98.61, "2024-03": 98.82, "2024-04": 99.33,
@@ -75,7 +78,37 @@ var (
 	outputDirOverride string
 	csrfMu            sync.Mutex
 	sessionCSRFToken  string
+
+	templatePlaceholderRegex = regexp.MustCompile(`\{\s*\{\s*([A-Z0-9_]+)\s*\}\s*\}`)
 )
+
+type optionalFloat64 struct {
+	Set   bool
+	Value *float64
+}
+
+func (o *optionalFloat64) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	trimmed := bytes.TrimSpace(data)
+	if bytes.Equal(trimmed, []byte("null")) {
+		o.Value = nil
+		return nil
+	}
+	var v float64
+	if err := json.Unmarshal(trimmed, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
+func isRunningFromVGoDir() bool {
+	wd, err := os.Getwd()
+	if err != nil {
+		return false
+	}
+	return filepath.Base(wd) == "vGO"
+}
 
 func ensureCSRFToken() string {
 	csrfMu.Lock()
@@ -575,10 +608,12 @@ func writeConsolidatedDataJSON(allData []*DashboardData) {
 	target := "data.json"
 	if outputDirOverride != "" {
 		target = filepath.Join(outputDirOverride, "data.json")
-	} else if _, err := os.Stat("../fichiers_sources"); err == nil {
-		target = "../data.json"
-	} else if _, err := os.Stat("../data.json"); err == nil {
-		target = "../data.json"
+	} else if isRunningFromVGoDir() {
+		if _, err := os.Stat("../fichiers_sources"); err == nil {
+			target = "../data.json"
+		} else if _, err := os.Stat("../data.json"); err == nil {
+			target = "../data.json"
+		}
 	}
 	if err := os.WriteFile(target, jsonBytes, 0600); err != nil {
 		log.Printf("Erreur écriture %s: %v", target, err)
@@ -592,7 +627,9 @@ func writeDashboardHTML(htmlContent string) {
 		_ = os.WriteFile(filepath.Join(outputDirOverride, "index.html"), []byte(htmlContent), 0600)
 		return
 	}
-	_ = os.WriteFile("../index.html", []byte(htmlContent), 0600)
+	if isRunningFromVGoDir() {
+		_ = os.WriteFile("../index.html", []byte(htmlContent), 0600)
+	}
 	_ = os.WriteFile("index.html", []byte(htmlContent), 0600)
 }
 
@@ -658,8 +695,7 @@ func generateHTML(raw []*DashboardData, config AppConfig, overrides SimulationOv
 		return "", err
 	}
 
-	reFormatter := regexp.MustCompile(`\{\s*\{\s*([A-Z0-9_]+)\s*\}\s*\}`)
-	cleanTemplate := reFormatter.ReplaceAllString(htmlTemplate, "{{$1}}")
+	cleanTemplate := templatePlaceholderRegex.ReplaceAllString(htmlTemplate, "{{$1}}")
 
 	updatedHtml := strings.Replace(cleanTemplate, "{{RAW_DATA}}", "\n    "+newJsonStr, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{GRILLE_TE_JSON}}", grilleJsonStr, 1)
@@ -672,6 +708,7 @@ func generateHTML(raw []*DashboardData, config AppConfig, overrides SimulationOv
 	updatedHtml = strings.Replace(updatedHtml, "{{CSRF_TOKEN_JSON}}", csrfJSON, 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{CHART_JS_INLINE}}", escapeInlineScript(embeddedChartJS), 1)
 	updatedHtml = strings.Replace(updatedHtml, "{{MARKED_JS_INLINE}}", escapeInlineScript(embeddedMarkedJS), 1)
+	updatedHtml = strings.Replace(updatedHtml, "{{PAYROLL_JS_INLINE}}", escapeInlineScript(embeddedPayrollJS), 1)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{STATUT_AGENT}}", config.StatutAgent)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{CORPS_CIBLE}}", config.CorpsCible)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GRADE_CIBLE}}", config.GradeCible)
@@ -1000,10 +1037,10 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 			ReformeHausseVar   *float64 `json:"reforme_hausse_var"`
 			ReformePrimeRisque *bool    `json:"reforme_prime_risque"`
 			ReformeModulation  *float64 `json:"reforme_modulation"`
-			SimIndice          *float64 `json:"sim_indice"`
-			SimSft             *float64 `json:"sim_sft"`
-			SimIsr             *float64 `json:"sim_isr"`
-			SimTauxPas          *float64 `json:"sim_taux_pas"`
+			SimIndice          optionalFloat64 `json:"sim_indice"`
+			SimSft             optionalFloat64 `json:"sim_sft"`
+			SimIsr             optionalFloat64 `json:"sim_isr"`
+			SimTauxPas         optionalFloat64 `json:"sim_taux_pas"`
 			ClearOverrides      *bool    `json:"clear_overrides"`
 			CorrectionDate      *string  `json:"correction_date"`
 			CorrectionNetPaye   *float64 `json:"correction_net_paye"`
@@ -1108,22 +1145,34 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 			cfg.SimTauxPas = nil
 			currentOverrides = SimulationOverrides{}
 		} else if newCfg.CorrectionDate == nil || *newCfg.CorrectionDate == "" {
-			if newCfg.SimIndice != nil && *newCfg.SimIndice <= 0 {
-				newCfg.SimIndice = nil
+			if newCfg.SimIndice.Set {
+				if newCfg.SimIndice.Value == nil || *newCfg.SimIndice.Value <= 0 {
+					cfg.SimIndice = nil
+				} else {
+					cfg.SimIndice = newCfg.SimIndice.Value
+				}
 			}
-			if newCfg.SimSft != nil && *newCfg.SimSft < 0 {
-				newCfg.SimSft = nil
+			if newCfg.SimSft.Set {
+				if newCfg.SimSft.Value == nil || *newCfg.SimSft.Value < 0 {
+					cfg.SimSft = nil
+				} else {
+					cfg.SimSft = newCfg.SimSft.Value
+				}
 			}
-			if newCfg.SimIsr != nil && *newCfg.SimIsr < 0 {
-				newCfg.SimIsr = nil
+			if newCfg.SimIsr.Set {
+				if newCfg.SimIsr.Value == nil || *newCfg.SimIsr.Value < 0 {
+					cfg.SimIsr = nil
+				} else {
+					cfg.SimIsr = newCfg.SimIsr.Value
+				}
 			}
-			if newCfg.SimTauxPas != nil && *newCfg.SimTauxPas < 0 {
-				newCfg.SimTauxPas = nil
+			if newCfg.SimTauxPas.Set {
+				if newCfg.SimTauxPas.Value == nil || *newCfg.SimTauxPas.Value < 0 {
+					cfg.SimTauxPas = nil
+				} else {
+					cfg.SimTauxPas = newCfg.SimTauxPas.Value
+				}
 			}
-			cfg.SimIndice = newCfg.SimIndice
-			cfg.SimSft = newCfg.SimSft
-			cfg.SimIsr = newCfg.SimIsr
-			cfg.SimTauxPas = newCfg.SimTauxPas
 			currentOverrides = SimulationOverrides{
 				Indice:  cfg.SimIndice,
 				Sft:     cfg.SimSft,

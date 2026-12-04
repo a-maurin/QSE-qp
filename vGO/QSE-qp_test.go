@@ -14,12 +14,14 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -2025,6 +2027,351 @@ func TestComplementsRifseepEtendusEtRestrictionATE(t *testing.T) {
 	}
 	if pATE.Complement != 0 {
 		t.Errorf("ATE doit ignorer tout complément hors IDF/BMI, obtenu %.2f", pATE.Complement)
+	}
+}
+
+type parityProfileInput struct {
+	ID            string  `json:"id"`
+	StatutAgent   string  `json:"statut_agent"`
+	Etablissement string  `json:"etablissement"`
+	CategorieQSE  string  `json:"categorie_qse"`
+	CorpsCible    string  `json:"corps_cible"`
+	GradeCible    string  `json:"grade_cible"`
+	GroupeCible   string  `json:"groupe_cible"`
+	TypeService   string  `json:"type_service"`
+	ModeComp      string  `json:"mode_comparaison"`
+	EchelonCible  int     `json:"echelon_cible"`
+	TeComplement  string  `json:"te_complement"`
+	InmAgent      int     `json:"inm_agent"`
+	PointIndice   float64 `json:"point_indice"`
+	Quotite       float64 `json:"quotite"`
+	Annee         int     `json:"annee"`
+	ReformeMill   string  `json:"reforme_millesime"`
+	PrimeRisque   bool    `json:"reforme_prime_risque"`
+	TibQSE        float64 `json:"tib_qse"`
+	PrimesQSE     float64 `json:"primes_qse"`
+	SFT           float64 `json:"sft"`
+}
+
+type parityExpected struct {
+	NetQSE             float64 `json:"net_qse"`
+	RetenuesQSE        float64 `json:"retenues_qse"`
+	TibTitulaire       float64 `json:"tib_titulaire"`
+	IfseTitulaire      float64 `json:"ifse_titulaire"`
+	NetTitulaire       float64 `json:"net_titulaire"`
+	RetenuesTitulaire  float64 `json:"retenues_titulaire"`
+	SFT                float64 `json:"sft"`
+	ReformeSocleProrata float64 `json:"reforme_socle_prorata"`
+	ReformeVarProrata  float64 `json:"reforme_var_prorata"`
+}
+
+type parityCase struct {
+	Input    parityProfileInput `json:"input"`
+	Expected parityExpected     `json:"expected"`
+}
+
+type parityGoldenBundle struct {
+	Cases              []parityCase        `json:"cases"`
+	QseReferentiel     *QSEReferentiel     `json:"qse_referentiel"`
+	RifseepOfb         *RifseepReferentiel `json:"rifseep_ofb"`
+	GrillesIndiciaires *GrillesReferentiel `json:"grilles_indiciaires"`
+}
+
+func buildParityGoldenBundle(t *testing.T) parityGoldenBundle {
+	t.Helper()
+	ensureReferentielsLoaded()
+
+	inputs := []parityProfileInput{
+		{ID: "C1_SMIC_2026", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "C1", CorpsCible: "AAAE_ATAE", GradeCible: "C1", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 366, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 1823.03, PrimesQSE: 250.00, SFT: 0},
+		{ID: "C2_ATE_100", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "C2", CorpsCible: "ATE", GradeCible: "AT", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 380, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 1870.66, PrimesQSE: 300.00, SFT: 0},
+		{ID: "B1_TE_100", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "B1", CorpsCible: "TE", GradeCible: "B1", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 412, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", PrimeRisque: true, TibQSE: 2028.19, PrimesQSE: 450.00, SFT: 0},
+		{ID: "B1_TE_80", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "B1", CorpsCible: "TE", GradeCible: "B1", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 412, PointIndice: 4.92278, Quotite: 80, Annee: 2026, ReformeMill: "2026-11", PrimeRisque: true, TibQSE: 1738.45, PrimesQSE: 385.71, SFT: 0},
+		{ID: "B2_TSDD_100", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "B2", CorpsCible: "TSDD", GradeCible: "TSPDD", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 470, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 2313.71, PrimesQSE: 600.00, SFT: 0},
+		{ID: "A1_IAE_INFO", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A1", CorpsCible: "IAE", GradeCible: "IAE", GroupeCible: "G2", TypeService: "NATIONAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "INFORMATIQUE:ADMINISTRATEUR_SYSTEME", InmAgent: 540, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 2658.30, PrimesQSE: 850.00, SFT: 0},
+		{ID: "A1_AAE_TP80", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A1", CorpsCible: "AAE", GradeCible: "AAE", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 520, PointIndice: 4.92278, Quotite: 80, Annee: 2026, ReformeMill: "2026-11", TibQSE: 2194.15, PrimesQSE: 700.00, SFT: 0},
+		{ID: "A2_ITPE_100", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A2", CorpsCible: "ITPE", GradeCible: "ITPE_HC", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 720, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 3544.40, PrimesQSE: 1200.00, SFT: 0},
+		{ID: "Aplus1_IPEF_TrancheB", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A+1", CorpsCible: "IPEF", GradeCible: "ICPEF", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 830, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 4085.91, PrimesQSE: 1600.00, SFT: 0},
+		{ID: "Aplus2_HEA_2026", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A+2", CorpsCible: "IAE", GradeCible: "IAE_HC", GroupeCible: "G1", TypeService: "NATIONAL", ModeComp: "ECHELON", EchelonCible: 6, TeComplement: "NONE", InmAgent: 895, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 4405.89, PrimesQSE: 1900.00, SFT: 0},
+		{ID: "Aplus2_HEA_pre2023", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A+2", CorpsCible: "IAE", GradeCible: "IAE_HC", GroupeCible: "G1", TypeService: "NATIONAL", ModeComp: "ECHELON", EchelonCible: 6, TeComplement: "NONE", InmAgent: 895, PointIndice: 4.85003, Quotite: 100, Annee: 2024, ReformeMill: "2026-07", TibQSE: 4340.78, PrimesQSE: 1800.00, SFT: 0},
+		{ID: "TrancheB_Sup8PMSS", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A+2", CorpsCible: "IPEF", GradeCible: "IGPEF", GroupeCible: "G1", TypeService: "NATIONAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 1000, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 35000.00, PrimesQSE: 5000.00, SFT: 0},
+		{ID: "ContratProjet_D86_83", StatutAgent: "DECRET_86_83", Etablissement: "OFB", CategorieQSE: "B1", CorpsCible: "TE", GradeCible: "B1", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 430, PointIndice: 4.92278, Quotite: 100, Annee: 2026, ReformeMill: "2026-11", TibQSE: 2116.80, PrimesQSE: 400.00, SFT: 0},
+		{ID: "TP_60_SFT1", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "B1", CorpsCible: "TE", GradeCible: "B1", GroupeCible: "G3", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 412, PointIndice: 4.92278, Quotite: 60, Annee: 2026, ReformeMill: "2026-11", TibQSE: 1216.91, PrimesQSE: 270.00, SFT: 2.29},
+		{ID: "TP_70_SFT2", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "B2", CorpsCible: "TE", GradeCible: "B2", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 450, PointIndice: 4.92278, Quotite: 70, Annee: 2026, ReformeMill: "2026-11", TibQSE: 1550.68, PrimesQSE: 350.00, SFT: 75.99},
+		{ID: "TP_90_SFT3", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A1", CorpsCible: "IAE", GradeCible: "IAE", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 540, PointIndice: 4.92278, Quotite: 90, Annee: 2026, ReformeMill: "2026-11", TibQSE: 2430.45, PrimesQSE: 700.00, SFT: 188.34},
+		{ID: "QSE_A_TP50_ALAN", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A1", CorpsCible: "IAE", GradeCible: "IAE", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 711, PointIndice: 4.92278, Quotite: 50, Annee: 2026, ReformeMill: "2026-11", TibQSE: 1750.05, PrimesQSE: 460.96, SFT: 0},
+		{ID: "Millesime_2025_TrancheB", StatutAgent: "QSE", Etablissement: "OFB", CategorieQSE: "A+1", CorpsCible: "IPEF", GradeCible: "IPEF", GroupeCible: "G2", TypeService: "TERRITORIAL", ModeComp: "INM", EchelonCible: 1, TeComplement: "NONE", InmAgent: 830, PointIndice: 4.92278, Quotite: 100, Annee: 2025, ReformeMill: "2026-11", TibQSE: 4085.91, PrimesQSE: 1400.00, SFT: 0},
+	}
+
+	cases := make([]parityCase, 0, len(inputs))
+	for _, in := range inputs {
+		cfg := defaultAppConfig()
+		cfg.StatutAgent = in.StatutAgent
+		cfg.Etablissement = in.Etablissement
+		cfg.CategorieQSE = in.CategorieQSE
+		cfg.CorpsCible = in.CorpsCible
+		cfg.GradeCible = in.GradeCible
+		cfg.GroupeCible = in.GroupeCible
+		cfg.TypeService = in.TypeService
+		cfg.ModeComparaison = in.ModeComp
+		cfg.EchelonCible = in.EchelonCible
+		cfg.TeComplement = in.TeComplement
+		cfg.Quotite = in.Quotite
+		cfg.ReformeMillesime = in.ReformeMill
+		cfg.ReformePrimeRisque = in.PrimeRisque
+		NormalizeConfig(&cfg)
+
+		resQSE := CalculerNetQSEParAnneeEtQuotite(in.Annee, in.TibQSE, in.PrimesQSE, in.SFT, in.Quotite)
+		prof, err := ResoudreProfilTitulaire(cfg, in.InmAgent, in.PointIndice)
+		if err != nil {
+			t.Fatalf("ResoudreProfilTitulaire(%s): %v", in.ID, err)
+		}
+		ifseTotal := prof.IfseBase + prof.Complement
+		resTE := CalculerNetTEParAnnee(in.Annee, prof.Tib, ifseTotal, in.SFT, 0)
+		socle, varH, gainR, modH := CalculerReformeHaussesParMillesime(in.ReformeMill, in.Etablissement, in.CategorieQSE, in.PrimeRisque, 0)
+		socleP, varP, _, _ := ProratiserHaussesReforme(socle, varH, gainR, modH, in.Quotite)
+
+		cases = append(cases, parityCase{
+			Input: in,
+			Expected: parityExpected{
+				NetQSE:              resQSE.NetAPayer,
+				RetenuesQSE:         resQSE.TotalRetenues,
+				TibTitulaire:        prof.Tib,
+				IfseTitulaire:       ifseTotal,
+				NetTitulaire:        resTE.NetAPayer,
+				RetenuesTitulaire:   resTE.TotalRetenues,
+				SFT:                 in.SFT,
+				ReformeSocleProrata: socleP,
+				ReformeVarProrata:   varP,
+			},
+		})
+	}
+
+	refMu.RLock()
+	bundle := parityGoldenBundle{
+		Cases:              cases,
+		QseReferentiel:     qseRef,
+		RifseepOfb:         rifseepRef,
+		GrillesIndiciaires: grillesRef,
+	}
+	refMu.RUnlock()
+	return bundle
+}
+
+func TestGoJSParity(t *testing.T) {
+	bundle := buildParityGoldenBundle(t)
+	if len(bundle.Cases) != 18 {
+		t.Fatalf("attendu 18 profils golden, obtenu %d", len(bundle.Cases))
+	}
+
+	if exportPath := os.Getenv("QSE_EXPORT_PARITY_JSON"); exportPath != "" {
+		raw, err := json.MarshalIndent(bundle, "", "  ")
+		if err != nil {
+			t.Fatalf("MarshalIndent parity bundle: %v", err)
+		}
+		if err := os.WriteFile(exportPath, raw, 0600); err != nil {
+			t.Fatalf("WriteFile %s: %v", exportPath, err)
+		}
+	}
+
+	nodePath, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node absent du PATH : utiliser scripts/test_parity.sh avec repli Chrome headless")
+	}
+
+	tmpFile := filepath.Join(t.TempDir(), "parity_golden.json")
+	raw, err := json.Marshal(bundle)
+	if err != nil {
+		t.Fatalf("Marshal parity bundle: %v", err)
+	}
+	if err := os.WriteFile(tmpFile, raw, 0600); err != nil {
+		t.Fatalf("WriteFile %s: %v", tmpFile, err)
+	}
+
+	jsScript := `
+const fs = require('fs');
+const payroll = require('./assets/payroll.js');
+const bundle = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+const fields = ['net_qse', 'retenues_qse', 'tib_titulaire', 'ifse_titulaire', 'net_titulaire', 'retenues_titulaire', 'sft', 'reforme_socle_prorata', 'reforme_var_prorata'];
+let maxDiff = 0;
+for (const c of bundle.cases) {
+  const inp = c.input;
+  const cfg = {
+    STATUT_AGENT: inp.statut_agent,
+    ETABLISSEMENT: inp.etablissement,
+    CATEGORIE_QSE: inp.categorie_qse,
+    CORPS_CIBLE: inp.corps_cible,
+    GRADE_CIBLE: inp.grade_cible,
+    GROUPE_CIBLE: inp.groupe_cible,
+    TYPE_SERVICE: inp.type_service,
+    MODE_COMPARAISON: inp.mode_comparaison,
+    ECHELON_CIBLE: inp.echelon_cible,
+    TE_COMPLEMENT: inp.te_complement,
+    QUOTITE: inp.quotite,
+    REFORME_MILLESIME: inp.reforme_millesime,
+    REFORME_PRIME_RISQUE: inp.reforme_prime_risque
+  };
+  const resQSE = payroll.calculerNetQSE_JS(inp.tib_qse, inp.primes_qse, inp.sft, null, inp.quotite, inp.annee);
+  const prof = payroll.resoudreProfilTitulaire_JS(cfg, inp.inm_agent, inp.point_indice, bundle.grilles_indiciaires, bundle.rifseep_ofb);
+  if (!prof) { throw new Error('resoudreProfilTitulaire_JS null for ' + inp.id); }
+  const ifseTot = prof.ifseBase + prof.complement;
+  const resTE = payroll.calculerNetTE_JS(prof.tib, ifseTot, inp.sft, 0, null);
+  const ref = payroll.proratiserHaussesReforme_JS(payroll.calculerReformeHausses_JS(cfg, bundle.qse_referentiel), inp.quotite);
+  const actual = {
+    net_qse: resQSE.netAPayer,
+    retenues_qse: resQSE.totalRetenues,
+    tib_titulaire: prof.tib,
+    ifse_titulaire: ifseTot,
+    net_titulaire: resTE.netAPayer,
+    retenues_titulaire: resTE.totalRetenues,
+    sft: inp.sft,
+    reforme_socle_prorata: ref.socle,
+    reforme_var_prorata: ref.variable
+  };
+  for (const f of fields) {
+    const diff = Math.abs(actual[f] - c.expected[f]);
+    if (diff > maxDiff) maxDiff = diff;
+    if (diff > 0.01) {
+      console.error('PARITY_FAIL', inp.id, f, 'go=', c.expected[f], 'js=', actual[f], 'diff=', diff);
+      process.exit(1);
+    }
+  }
+}
+console.log('PARITY_OK cases=' + bundle.cases.length + ' max_diff=' + maxDiff.toFixed(6));
+`
+	cmd := exec.Command(nodePath, "-e", jsScript, tmpFile)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("parité Go <-> JS échouée (%v):\n%s", err, string(out))
+	}
+	t.Log(strings.TrimSpace(string(out)))
+}
+
+func TestAPIConfigPartialPatchPreservesOverrides(t *testing.T) {
+	tmpDir := t.TempDir()
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	if err := os.Chdir(tmpDir); err != nil {
+		t.Fatalf("Chdir: %v", err)
+	}
+	defer func() { _ = os.Chdir(origWD) }()
+
+	configMu.Lock()
+	origCfg := currentConfig
+	origOverrides := currentOverrides
+	origOutDir := outputDirOverride
+	origCached := cachedRawData
+	origToken := sessionCSRFToken
+
+	simInd := 500.0
+	simSft := 75.99
+	currentConfig = defaultAppConfig()
+	currentConfig.NeutraliserMutuelle = false
+	currentConfig.QuotiteAuto = false
+	currentConfig.SimIndice = &simInd
+	currentConfig.SimSft = &simSft
+	currentOverrides = SimulationOverrides{Indice: &simInd, Sft: &simSft}
+	outputDirOverride = tmpDir
+	cachedRawData = nil
+	sessionCSRFToken = "test-csrf-token"
+	configMu.Unlock()
+
+	defer func() {
+		configMu.Lock()
+		currentConfig = origCfg
+		currentOverrides = origOverrides
+		outputDirOverride = origOutDir
+		cachedRawData = origCached
+		sessionCSRFToken = origToken
+		configMu.Unlock()
+	}()
+
+	mux := setupRouter()
+
+	// 1. Patch partiel : changement de corps_cible seul -> les surcharges doivent rester intactes
+	req1 := httptest.NewRequest(http.MethodPost, "/api/config", bytes.NewBufferString(`{"corps_cible":"IAE"}`))
+	req1.Host = "127.0.0.1:8080"
+	req1.Header.Set("Content-Type", "application/json")
+	req1.Header.Set("X-QSE-Token", "test-csrf-token")
+	rr1 := httptest.NewRecorder()
+	mux.ServeHTTP(rr1, req1)
+	if rr1.Code != http.StatusOK {
+		t.Fatalf("POST /api/config partiel: statut %d (%s)", rr1.Code, rr1.Body.String())
+	}
+
+	configMu.RLock()
+	if currentConfig.CorpsCible != "IAE" {
+		t.Errorf("CorpsCible attendu IAE, obtenu %q", currentConfig.CorpsCible)
+	}
+	if currentConfig.NeutraliserMutuelle {
+		t.Errorf("NeutraliserMutuelle ne doit pas être écrasé lors d'un patch partiel")
+	}
+	if currentConfig.QuotiteAuto {
+		t.Errorf("QuotiteAuto ne doit pas être écrasé lors d'un patch partiel")
+	}
+	if currentConfig.SimIndice == nil || *currentConfig.SimIndice != 500.0 {
+		t.Errorf("SimIndice doit être préservé à 500.0, obtenu %v", currentConfig.SimIndice)
+	}
+	if currentConfig.SimSft == nil || *currentConfig.SimSft != 75.99 {
+		t.Errorf("SimSft doit être préservé à 75.99, obtenu %v", currentConfig.SimSft)
+	}
+	configMu.RUnlock()
+
+	// 2. Effacement explicite d'une seule surcharge (sim_indice: null) -> sim_sft reste intact
+	req2 := httptest.NewRequest(http.MethodPost, "/api/config", bytes.NewBufferString(`{"sim_indice":null}`))
+	req2.Host = "127.0.0.1:8080"
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("X-QSE-Token", "test-csrf-token")
+	rr2 := httptest.NewRecorder()
+	mux.ServeHTTP(rr2, req2)
+	if rr2.Code != http.StatusOK {
+		t.Fatalf("POST /api/config reset partiel: statut %d (%s)", rr2.Code, rr2.Body.String())
+	}
+
+	configMu.RLock()
+	if currentConfig.SimIndice != nil {
+		t.Errorf("SimIndice doit être réinitialisé à nil quand sim_indice:null est envoyé, obtenu %v", *currentConfig.SimIndice)
+	}
+	if currentConfig.SimSft == nil || *currentConfig.SimSft != 75.99 {
+		t.Errorf("SimSft doit rester préservé à 75.99, obtenu %v", currentConfig.SimSft)
+	}
+	configMu.RUnlock()
+}
+
+func TestWriteDashboardAndDataGuardOutsideVGo(t *testing.T) {
+	parentDir := t.TempDir()
+	childDir := filepath.Join(parentDir, "not_vgo")
+	if err := os.MkdirAll(childDir, 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	if err := os.Chdir(childDir); err != nil {
+		t.Fatalf("Chdir: %v", err)
+	}
+	defer func() { _ = os.Chdir(origWD) }()
+
+	origOutDir := outputDirOverride
+	outputDirOverride = ""
+	defer func() { outputDirOverride = origOutDir }()
+
+	writeDashboardHTML("<html><body>ok</body></html>")
+	writeConsolidatedDataJSON([]*DashboardData{{Date: "2026-01", BrutTotal: 2000}})
+
+	if _, err := os.Stat(filepath.Join(childDir, "index.html")); err != nil {
+		t.Errorf("index.html doit être écrit dans ./ (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(childDir, "data.json")); err != nil {
+		t.Errorf("data.json doit être écrit dans ./ (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(parentDir, "index.html")); !os.IsNotExist(err) {
+		t.Errorf("../index.html ne doit JAMAIS être écrit hors répertoire vGO")
+	}
+	if _, err := os.Stat(filepath.Join(parentDir, "data.json")); !os.IsNotExist(err) {
+		t.Errorf("../data.json ne doit JAMAIS être écrit hors répertoire vGO")
 	}
 }
 

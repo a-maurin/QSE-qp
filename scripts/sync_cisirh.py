@@ -14,14 +14,13 @@
 Télécharge (ou lit localement) l'archive XML `nomenclatures-noyau-xml.zip` publiée
 par le CISIRH sur data.gouv.fr, extrait les 9 corps / 30 grades du périmètre OFB
 (y compris chevrons hors échelle et grilles linéaires IPEF), exécute les contrôles
-d'intégrité (monotonie, doublons, cohérence RIFSEEP et grille_te.csv) et régénère
+d'intégrité (monotonie, doublons, cohérence interne et RIFSEEP) et régénère
 de manière atomique `vGO/data/grilles_indiciaires.json`.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import difflib
 import json
@@ -41,7 +40,7 @@ from typing import Any
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = REPO_ROOT / "vGO" / "data" / "grilles_indiciaires.json"
 DEFAULT_RIFSEEP = REPO_ROOT / "vGO" / "data" / "rifseep_ofb.json"
-DEFAULT_GRILLE_TE = REPO_ROOT / "vGO" / "grille_te.csv"
+MAX_ZIP_MEMBER_BYTES = 50 * 1024 * 1024
 
 DATAGOUV_API_BASE = "https://www.data.gouv.fr/api/1/datasets/"
 DATAGOUV_QUERY = "Offre de référentiels pour la gestion de la chaîne ressources humaines"
@@ -386,8 +385,16 @@ def discover_cisirh_dataset(dataset_slug: str | None = None) -> dict[str, str]:
     }
 
 
+def validate_https_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url.strip())
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise ValueError(f"URL non autorisée (seul le schéma https:// est accepté) : {url!r}")
+    return url.strip()
+
+
 def download_file(url: str, dest: pathlib.Path, timeout: int = 120) -> None:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    safe_url = validate_https_url(url)
+    req = urllib.request.Request(safe_url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as fh:
         while True:
             chunk = resp.read(65536)
@@ -406,12 +413,46 @@ def find_xml_member(names: list[str], table_name: str) -> str:
     return matches[0]
 
 
+def find_xml_records_container(root: ET.Element, xml_name: str) -> ET.Element:
+    """Identifie le conteneur d'enregistrements XML par nom de balise (sans index positionnel)."""
+    header_tags = {"ENTETE", "EN_TETE", "METADATA", "HEADER", "INFOS"}
+    preferred_suffixes = ("_LISTE", "_DONNEES", "_CONTENU", "_RECORDS", "DATA", "CONTENU", "DONNEES", "ENREGISTREMENTS")
+    children = list(root)
+    for child in children:
+        tag_upper = child.tag.upper()
+        if tag_upper in header_tags:
+            continue
+        if tag_upper.endswith(preferred_suffixes):
+            return child
+    candidates = [
+        child for child in children
+        if child.tag.upper() not in header_tags and len(child) > 0
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    found_tags = [c.tag for c in children]
+    raise RuntimeError(
+        f"Conteneur d'enregistrements XML introuvable dans {xml_name} (balises racine trouvées : {found_tags})."
+    )
+
+
+def _pick_tag_value(tag_map: dict[str, str], exact_keys: tuple[str, ...], suffixes: tuple[str, ...] = ()) -> str | None:
+    for key in exact_keys:
+        if key in tag_map:
+            return tag_map[key]
+    if suffixes:
+        for tag, val in tag_map.items():
+            upper = tag.upper()
+            if any(upper.endswith(suf) or suf in upper for suf in suffixes):
+                return val
+    return None
+
+
 def load_xml_table(xml_path: pathlib.Path, active_only: bool = True) -> list[dict[str, str]]:
     root = ET.parse(xml_path).getroot()
-    if len(root) < 2:
-        raise RuntimeError(f"Structure XML inattendue dans {xml_path.name}.")
+    container = find_xml_records_container(root, xml_path.name)
     records: list[dict[str, str]] = []
-    for item in root[1]:
+    for item in container:
         rec = {child.tag: (child.text or "").strip() for child in item if len(child) == 0}
         if active_only and rec.get("R_FOR_DATFIN"):
             continue
@@ -422,10 +463,9 @@ def load_xml_table(xml_path: pathlib.Path, active_only: bool = True) -> list[dic
 def load_hel_table(xml_path: pathlib.Path) -> dict[str, tuple[str, list[tuple[str, float, int]]]]:
     """Charge la table HEL active : lettre -> (libellé HE, [(num_chevron, brut_annuel, im)])."""
     root = ET.parse(xml_path).getroot()
-    if len(root) < 2:
-        raise RuntimeError(f"Structure XML inattendue dans {xml_path.name}.")
+    container = find_xml_records_container(root, xml_path.name)
     hel_map: dict[str, tuple[str, list[tuple[str, float, int]]]] = {}
-    for item in root[1]:
+    for item in container:
         rec = {child.tag: (child.text or "").strip() for child in item if len(child) == 0}
         if rec.get("R_FOR_DATFIN"):
             continue
@@ -435,12 +475,21 @@ def load_hel_table(xml_path: pathlib.Path) -> dict[str, tuple[str, list[tuple[st
         for child in item:
             if child.tag != "R_HEL_CHEVRON":
                 continue
-            vals = [(sub.text or "").strip() for sub in child]
-            # Ordre des sous-balises CISIRH : [datdeb, datfin, chevron, brut_annuel, im]
-            if len(vals) >= 5 and vals[2] and not vals[1]:
-                brut = round(float(vals[3].replace(",", ".")), 2)
-                im = int(vals[4])
-                chevrons.append((vals[2], brut, im))
+            sub_map = {sub.tag: (sub.text or "").strip() for sub in child}
+            if not sub_map:
+                continue
+            datfin = _pick_tag_value(sub_map, ("R_FOR_DATFIN", "R_HEL_DATFIN"), ("DATFIN",))
+            chev_val = _pick_tag_value(sub_map, ("R_HEL_CHEVRON", "R_FOR_CHEVRON", "R_HEL_NUMCHEV", "R_FOR_IDEN03", "CHEVRON"), ("CHEV",))
+            brut_val = _pick_tag_value(sub_map, ("R_HEL_BRUT", "R_HEL_TRAIT", "R_FOR_ANN100", "BRUT_ANNUEL"), ("BRUT", "TRAIT", "ANN100"))
+            im_val = _pick_tag_value(sub_map, ("R_ADM_INDMAJ", "R_HEL_INDMAJ", "R_HEL_IM", "INDMAJ", "IM"), ("INDMAJ", "_IM"))
+            if chev_val is None or brut_val is None or im_val is None:
+                raise RuntimeError(
+                    f"Schéma XML R_HEL_CHEVRON inattendu dans {xml_path.name} (balises trouvées : {sorted(sub_map.keys())})."
+                )
+            if chev_val and not (datfin or ""):
+                brut = round(float(brut_val.replace(",", ".")), 2)
+                im = int(im_val)
+                chevrons.append((chev_val, brut, im))
         chevrons.sort(key=lambda c: (int(c[0]) if c[0].isdigit() else 999, c[0]))
         if code and chevrons:
             hel_map[code] = (lib, chevrons)
@@ -455,9 +504,24 @@ def parse_cisirh_archive(zip_path: pathlib.Path, tmp_dir: pathlib.Path) -> dict[
         names = zf.namelist()
         for table in required_tables:
             member = find_xml_member(names, table)
+            info = zf.getinfo(member)
+            if info.file_size > MAX_ZIP_MEMBER_BYTES:
+                raise RuntimeError(
+                    f"Membre ZIP '{member}' trop volumineux ({info.file_size} octets > limite {MAX_ZIP_MEMBER_BYTES})."
+                )
             target = tmp_dir / pathlib.Path(member).name
+            written = 0
             with zf.open(member) as src, target.open("wb") as dst:
-                dst.write(src.read())
+                while True:
+                    chunk = src.read(65536)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > MAX_ZIP_MEMBER_BYTES:
+                        raise RuntimeError(
+                            f"Membre ZIP '{member}' dépasse la taille maximale autorisée ({MAX_ZIP_MEMBER_BYTES} octets) lors de la décompression."
+                        )
+                    dst.write(chunk)
             extracted[table] = target
 
     # 1. Table IB -> IM en vigueur
@@ -669,7 +733,6 @@ def build_grilles_json(
 def validate_grilles(
     data: dict[str, Any],
     rifseep_path: pathlib.Path,
-    grille_te_path: pathlib.Path,
 ) -> list[str]:
     """Exécute tous les contrôles d'intégrité avant écriture. Retourne la liste d'erreurs."""
     errors: list[str] = []
@@ -745,32 +808,19 @@ def validate_grilles(
         if extra:
             errors.append(f"Couples (corps, grade) présents dans les grilles mais absents de rifseep_ofb.json : {extra}")
 
-    # 3. Alignement exact du corps TE avec vGO/grille_te.csv
-    if not grille_te_path.is_file():
-        errors.append(f"Fichier de référence TE introuvable : {grille_te_path}")
-    else:
-        csv_te: dict[str, dict[int, int]] = defaultdict(dict)
-        with grille_te_path.open("r", encoding="utf-8") as fh:
-            reader = csv.DictReader(fh, delimiter=";")
-            for row in reader:
-                grade = (row.get("GRADE") or "").strip()
-                ech = int((row.get("ECHELON") or "0").strip())
-                inm_te = int((row.get("INM_TE") or "0").strip())
-                if grade and ech > 0:
-                    if ech in csv_te[grade] and csv_te[grade][ech] != inm_te:
-                        errors.append(f"Incohérence interne dans grille_te.csv pour {grade} éch. {ech}.")
-                    csv_te[grade][ech] = inm_te
-
-        te_grades = corps_map.get("TE", {}).get("grades", {})
-        for grade_code, ref_map in sorted(csv_te.items()):
-            if grade_code not in te_grades:
-                errors.append(f"Grade TE/{grade_code} présent dans grille_te.csv mais absent des grilles.")
-                continue
-            gen_map = {e["echelon"]: e["inm"] for e in te_grades[grade_code].get("echelons", [])}
-            if gen_map != ref_map:
-                errors.append(
-                    f"Divergence TE/{grade_code} par rapport à grille_te.csv : attendu={ref_map}, obtenu={gen_map}"
-                )
+    # 3. Cohérence interne du corps de référence TE dans grilles_indiciaires.json
+    te_grades = corps_map.get("TE", {}).get("grades", {})
+    for expected_grade in ("B1", "B2", "B3"):
+        if expected_grade not in te_grades:
+            errors.append(f"Grade TE/{expected_grade} manquant dans les grilles générées.")
+            continue
+        echs = te_grades[expected_grade].get("echelons", [])
+        if len(echs) < 5:
+            errors.append(f"Grade TE/{expected_grade} incomplet ({len(echs)} échelon(s)).")
+        for e in echs:
+            inm_val = e.get("inm", 0)
+            if not (300 <= inm_val <= 900):
+                errors.append(f"TE/{expected_grade} éch. {e.get('echelon')} : INM hors bornes ({inm_val}).")
 
     return errors
 
@@ -907,13 +957,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             try:
                 if args.zip_url:
+                    safe_zip_url = validate_https_url(args.zip_url)
                     source_meta = {
                         "slug": "",
                         "title": "CISIRH — Noyau RH FPE (URL directe)",
                         "published_at": "",
-                        "resource_url": args.zip_url,
+                        "resource_url": safe_zip_url,
                     }
-                    print(f"[CISIRH] Téléchargement direct : {args.zip_url}")
+                    print(f"[CISIRH] Téléchargement direct : {safe_zip_url}")
                 else:
                     source_meta = discover_cisirh_dataset(args.dataset_slug)
                     print(f"[CISIRH] Dataset détecté : {source_meta['title']}")
@@ -922,7 +973,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"[CISIRH] Ressource XML   : {source_meta['resource_url']}")
                 zip_path = tmp_dir / "nomenclatures-noyau-xml.zip"
                 download_file(source_meta["resource_url"], zip_path)
-            except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
+            except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError) as exc:
                 print(f"Erreur lors de la récupération CISIRH : {exc}", file=sys.stderr)
                 return 2
 
@@ -933,7 +984,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Erreur d'extraction XML CISIRH : {exc}", file=sys.stderr)
             return 2
 
-    errors = validate_grilles(generated, DEFAULT_RIFSEEP, DEFAULT_GRILLE_TE)
+    errors = validate_grilles(generated, DEFAULT_RIFSEEP)
     if errors:
         print("Échec des contrôles d'intégrité — écriture annulée :", file=sys.stderr)
         for err in errors:

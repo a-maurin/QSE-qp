@@ -44,6 +44,8 @@ var (
 	dupDashSuffixRegex    = regexp.MustCompile(`-\d+\s*$`)
 	pdfExtInsensitiveRe   = regexp.MustCompile(`(?i)\.pdf$`)
 	inmEnteteTokenRegex   = regexp.MustCompile(`^\d{3,4}$`)
+	stdFilenameRegex      = regexp.MustCompile(`(?i)^(\d{4})_(\d{2})_BP_([A-Za-z0-9àâäéèêëîïôöùûüç\s()-]+)\.pdf$`)
+	ensapFilenameRegex    = regexp.MustCompile(`(?i)^BP[_-](\d{4})(\d{2})[_A-Za-z0-9\s()-]*\.pdf$`)
 )
 
 func snapQuotiteStatutaire(pct float64) float64 {
@@ -1015,8 +1017,7 @@ func moveFile(src, dst string) error {
 }
 
 func normalizePDFName(name string) string {
-	stdRegex := regexp.MustCompile(`(?i)^(\d{4})_(\d{2})_BP_([A-Za-z0-9àâäéèêëîïôöùûüç\s()-]+)\.pdf$`)
-	if stdRegex.MatchString(name) {
+	if stdFilenameRegex.MatchString(name) {
 		return pdfExtInsensitiveRe.ReplaceAllString(name, ".pdf")
 	}
 
@@ -1026,8 +1027,7 @@ func normalizePDFName(name string) string {
 		"09": "septembre", "10": "octobre", "11": "novembre", "12": "decembre",
 	}
 
-	ensapRegex := regexp.MustCompile(`(?i)^BP[_-](\d{4})(\d{2})[_A-Za-z0-9\s()-]*\.pdf$`)
-	if matches := ensapRegex.FindStringSubmatch(name); len(matches) == 3 {
+	if matches := ensapFilenameRegex.FindStringSubmatch(name); len(matches) == 3 {
 		year := matches[1]
 		month := matches[2]
 		mName, ok := monthNames[month]
