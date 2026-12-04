@@ -2286,6 +2286,7 @@
         }
 
         function getSalary(d) {
+            if (!d) return 0;
             if (excludePrimes) {
                 return d.net_recurrent_symetrique || d.net_recurrent || d.net_avant_impot;
             }
@@ -2773,17 +2774,20 @@
             const container = document.getElementById('multiyear-comparison-container');
             if (!container) return;
             if (typeof rawData === 'undefined' || !Array.isArray(rawData) || rawData.length === 0) {
-                container.innerHTML = '';
+                container.innerHTML = '<p style="text-align:center; padding:1rem; color:var(--text-secondary); margin:0;">Aucun bulletin chargé — déposez vos PDF ENSAP dans <code>fichiers_sources</code> ou <code>Téléchargements</code> puis cliquez sur Actualiser.</p>';
                 return;
             }
             const activeData = getActiveData();
             if (!activeData || activeData.length === 0) {
-                container.innerHTML = '';
+                container.innerHTML = '<p style="text-align:center; padding:1rem; color:var(--text-secondary); margin:0;">Aucun bulletin chargé — déposez vos PDF ENSAP dans <code>fichiers_sources</code> ou <code>Téléchargements</code> puis cliquez sur Actualiser.</p>';
                 return;
             }
             const filteredData = activeData.filter(d => !isMonthExcluded(d.date));
-            const effectiveData = filteredData.length > 0 ? filteredData : activeData;
-            const last = effectiveData[effectiveData.length - 1];
+            if (filteredData.length === 0) {
+                container.innerHTML = '<p style="text-align:center; padding:1rem; color:var(--text-secondary); margin:0;">Tous les mois sont exclus par les filtres actifs — cliquez sur « Tout afficher » pour restaurer la synthèse.</p>';
+                return;
+            }
+            const last = filteredData[filteredData.length - 1];
 
             const qseFiscalMensuel = getContractuelNetFiscal(last);
             const qseBrutMensuel = last.brut_total || (last.traitement_brut + (last.sft || 0) + (last.primes || 0));
@@ -3422,18 +3426,35 @@
         }
 
         function renderCharts() {
-            const ctxIndex = document.getElementById('evolutionChartIndex').getContext('2d');
-            const ctxValue = document.getElementById('evolutionChartValue').getContext('2d');
+            const activeData = getActiveData();
+            const visibleData = activeData.filter(d => !isMonthExcluded(d.date));
+            const ref = BASE_REFS[selectedBaseKey] || BASE_REFS['2020-01'];
+            const baseRefData = getBase100Data();
+
+            if (typeof Chart === 'undefined' || !activeData || activeData.length === 0 || visibleData.length === 0 || !baseRefData || !ref) {
+                if (chartIndex) {
+                    chartIndex.destroy();
+                    chartIndex = null;
+                }
+                if (chartValue) {
+                    chartValue.destroy();
+                    chartValue = null;
+                }
+                return;
+            }
+
+            const elIndex = document.getElementById('evolutionChartIndex');
+            const elValue = document.getElementById('evolutionChartValue');
+            if (!elIndex || !elValue) return;
+            const ctxIndex = elIndex.getContext('2d');
+            const ctxValue = elValue.getContext('2d');
             const { textColor, gridColor } = getChartColors();
 
-            const ref = BASE_REFS[selectedBaseKey];
             const baseIpc = ref.ipc;
             const baseSmic = ref.smic_net;
-            const activeData = getActiveData();
             const labels = activeData.map(d => d.month_year);
 
             // Salary normalization base is chosen by user or defaults to first month of activeData
-            const baseRefData = getBase100Data();
             const baseSalary = getSalary(baseRefData);
 
             // TE base for normalization is simulated TE net in the selected reference month
