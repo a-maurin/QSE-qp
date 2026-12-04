@@ -1203,10 +1203,12 @@
             }
 
             .breakdown-wrapper canvas {
-                width: 100% !important;
-                height: 100% !important;
                 max-width: 100% !important;
                 max-height: 100% !important;
+                width: auto !important;
+                height: auto !important;
+                object-fit: contain !important;
+                display: inline-block !important;
                 margin: 0 auto !important;
             }
 
@@ -1291,10 +1293,12 @@
             }
 
             .chart-wrapper canvas {
-                width: 100% !important;
-                height: 100% !important;
                 max-width: 100% !important;
                 max-height: 100% !important;
+                width: auto !important;
+                height: auto !important;
+                object-fit: contain !important;
+                display: inline-block !important;
                 margin: 0 auto !important;
             }
 
@@ -1404,7 +1408,7 @@
                     style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
                     📖 Aide / Tutoriel
                 </button>
-                <button onclick="window.print()" class="btn"
+                <button onclick="exportDashboardPDF()" class="btn"
                     style="background: var(--color-power); color: white; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); border: none; padding: 0.6rem 1.2rem; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -3701,26 +3705,69 @@
 
         // Adaptation des couleurs et verrouillage des graphiques pour l'impression (mode clair)
         let isPrinting = false;
-        let printChartSnapshots = [];
 
-        function clearPrintSnapshots() {
-            printChartSnapshots.forEach(item => {
-                if (item.img) {
-                    if (item.img.parentNode) {
-                        item.img.parentNode.removeChild(item.img);
+        function canvasHasColoredPixels(canvas) {
+            if (!canvas || canvas.width <= 0 || canvas.height <= 0) return false;
+            try {
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                if (!ctx) return false;
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const step = 4 * 16;
+                for (let i = 0; i < data.length; i += step) {
+                    const a = data[i + 3];
+                    if (a > 20) {
+                        const r = data[i], g = data[i + 1], b = data[i + 2];
+                        if (Math.max(r, g, b) - Math.min(r, g, b) > 35) {
+                            return true;
+                        }
                     }
                 }
-                if (item.canvas) {
-                    item.canvas.style.display = item.prevDisplay;
+            } catch (e) {
+                return true;
+            }
+            return false;
+        }
+
+        function drawChartSyncForPrint(c) {
+            if (!c) return;
+            if (c._prevResponsive === undefined) {
+                c._prevResponsive = c.options.responsive !== false;
+            }
+            c.options.responsive = false;
+            c.stop();
+            c.options.animation = false;
+            if (c.options.scales) {
+                if (c.options.scales.x) {
+                    c.options.scales.x.grid.color = 'rgba(0, 0, 0, 0.06)';
+                    c.options.scales.x.ticks.color = '#1e293b';
                 }
-            });
-            printChartSnapshots = [];
+                if (c.options.scales.y) {
+                    c.options.scales.y.grid.color = 'rgba(0, 0, 0, 0.06)';
+                    c.options.scales.y.ticks.color = '#1e293b';
+                }
+                if (c.options.scales['y-salary']) {
+                    c.options.scales['y-salary'].grid.color = 'rgba(0, 0, 0, 0.06)';
+                    c.options.scales['y-salary'].ticks.color = '#1e293b';
+                }
+                if (c.options.scales['y-ipc']) {
+                    c.options.scales['y-ipc'].ticks.color = '#1e293b';
+                }
+            }
+            const targetW = (c === breakdownChart || c === breakdownTeChart) ? 260 : 680;
+            const targetH = (c === breakdownChart || c === breakdownTeChart) ? 250 : 360;
+            c.resize(targetW, targetH);
+            c.update('none');
+            c.draw();
+            if (c.canvas && !canvasHasColoredPixels(c.canvas)) {
+                c.resize(targetW, targetH);
+                c.update('none');
+                c.draw();
+            }
         }
 
         function enterPrintMode() {
             if (isPrinting) return;
             isPrinting = true;
-            clearPrintSnapshots();
 
             // Force display / remove hidden class for print layout calculations
             const indexBox = document.querySelector('.index-chart-box');
@@ -3750,21 +3797,17 @@
             [chartIndex, chartValue].forEach(c => {
                 if (c) {
                     c.data.labels = shortLabels;
-                    if (c.options.plugins) {
-                        if (c.options.plugins.legend) {
-                            c.options.plugins.legend.position = 'bottom';
-                            c.options.plugins.legend.labels.color = '#1e293b';
-                            c.options.plugins.legend.labels.font.size = 8;
-                            c.options.plugins.legend.labels.boxWidth = 10;
-                            c.options.plugins.legend.labels.padding = 4;
-                        }
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.position = 'bottom';
+                        c.options.plugins.legend.labels.color = '#1e293b';
+                        c.options.plugins.legend.labels.font.size = 8;
+                        c.options.plugins.legend.labels.boxWidth = 10;
+                        c.options.plugins.legend.labels.padding = 4;
                     }
-                    if (c.options.scales) {
-                        if (c.options.scales.x) {
-                            c.options.scales.x.ticks.maxTicksLimit = 12;
-                            c.options.scales.x.ticks.maxRotation = 0;
-                            c.options.scales.x.ticks.minRotation = 0;
-                        }
+                    if (c.options.scales && c.options.scales.x) {
+                        c.options.scales.x.ticks.maxTicksLimit = 12;
+                        c.options.scales.x.ticks.maxRotation = 0;
+                        c.options.scales.x.ticks.minRotation = 0;
                     }
                     c.options.layout = { padding: { left: 42, right: 10 } };
                 }
@@ -3772,99 +3815,37 @@
 
             [breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
-                    if (c.options.plugins) {
-                        if (c.options.plugins.legend) {
-                            c.options.plugins.legend.labels.color = '#1e293b';
-                            c.options.plugins.legend.labels.font.size = 7.5;
-                            c.options.plugins.legend.labels.boxWidth = 8;
-                            c.options.plugins.legend.labels.padding = 3;
-                        }
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.labels.color = '#1e293b';
+                        c.options.plugins.legend.labels.font.size = 7.5;
+                        c.options.plugins.legend.labels.boxWidth = 8;
+                        c.options.plugins.legend.labels.padding = 3;
                     }
-                    if (c.data) {
-                        if (c.data.datasets) {
-                            if (c.data.datasets[0]) {
-                                c.data.datasets[0].borderColor = '#ffffff';
-                            }
-                        }
+                    if (c.data && c.data.datasets && c.data.datasets[0]) {
+                        c.data.datasets[0].borderColor = '#ffffff';
                     }
                 }
             });
 
+            // Rendu synchrone sur les <canvas> natifs (responsive=false évite tout effacement ResizeObserver
+            // et l'absence de remplacement par <img> supprime la course de décodage asynchrone sous Blink/Brave).
+            [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(drawChartSyncForPrint);
+        }
+
+        async function exportDashboardPDF() {
+            enterPrintMode();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
-                if (c) {
-                    c.stop();
-                    c.options.animation = false;
-                    if (c.options.scales) {
-                        if (c.options.scales.x) {
-                            c.options.scales.x.grid.color = 'rgba(0, 0, 0, 0.06)';
-                            c.options.scales.x.ticks.color = '#1e293b';
-                        }
-                        if (c.options.scales.y) {
-                            c.options.scales.y.grid.color = 'rgba(0, 0, 0, 0.06)';
-                            c.options.scales.y.ticks.color = '#1e293b';
-                        }
-                        if (c.options.scales['y-salary']) {
-                            c.options.scales['y-salary'].grid.color = 'rgba(0, 0, 0, 0.06)';
-                            c.options.scales['y-salary'].ticks.color = '#1e293b';
-                        }
-                        if (c.options.scales['y-ipc']) {
-                            c.options.scales['y-ipc'].ticks.color = '#1e293b';
-                        }
-                    }
-                    if (c === breakdownChart || c === breakdownTeChart) {
-                        c.resize(260, 250);
-                    } else {
-                        c.resize(680, 360);
-                    }
-                    c.update('none');
-
-                    if (c.canvas) {
-                        if (c.canvas.width > 0) {
-                            if (c.canvas.height > 0) {
-                                try {
-                                    const tmpCanvas = document.createElement('canvas');
-                                    tmpCanvas.width = c.canvas.width;
-                                    tmpCanvas.height = c.canvas.height;
-                                    const tmpCtx = tmpCanvas.getContext('2d');
-                                    let dataUrl = '';
-                                    if (tmpCtx) {
-                                        tmpCtx.fillStyle = '#ffffff';
-                                        tmpCtx.fillRect(0, 0, tmpCanvas.width, tmpCanvas.height);
-                                        tmpCtx.drawImage(c.canvas, 0, 0);
-                                        dataUrl = tmpCanvas.toDataURL('image/png');
-                                    } else {
-                                        dataUrl = c.canvas.toDataURL('image/png');
-                                    }
-                                    if (dataUrl && dataUrl.indexOf('data:image/png;base64,') === 0 && dataUrl.length >= 1500 && c.canvas.parentNode) {
-                                        const img = document.createElement('img');
-                                        img.className = 'print-chart-snapshot';
-                                        img.alt = c.canvas.id || 'Graphique';
-                                        const prevDisplay = c.canvas.style.display;
-                                        img.onerror = function () {
-                                            if (img.parentNode) {
-                                                img.parentNode.removeChild(img);
-                                            }
-                                            c.canvas.style.display = prevDisplay;
-                                        };
-                                        img.src = dataUrl;
-                                        c.canvas.style.display = 'none';
-                                        c.canvas.parentNode.appendChild(img);
-                                        printChartSnapshots.push({ canvas: c.canvas, img: img, prevDisplay: prevDisplay });
-                                    }
-                                } catch (err) {
-                                    // Fallback natif sur le canvas contraint en CSS
-                                }
-                            }
-                        }
-                    }
+                if (c && c.canvas && !canvasHasColoredPixels(c.canvas)) {
+                    drawChartSyncForPrint(c);
                 }
             });
+            window.print();
         }
 
         function exitPrintMode() {
             if (!isPrinting) return;
             isPrinting = false;
-            clearPrintSnapshots();
 
             // Restore screen layout display status
             switchMode(activeMode);
@@ -3875,20 +3856,16 @@
             [chartIndex, chartValue].forEach(c => {
                 if (c) {
                     c.data.labels = originalLabels;
-                    if (c.options.plugins) {
-                        if (c.options.plugins.legend) {
-                            c.options.plugins.legend.position = 'top';
-                            c.options.plugins.legend.labels.font.size = 11;
-                            c.options.plugins.legend.labels.boxWidth = 40;
-                            c.options.plugins.legend.labels.padding = 10;
-                        }
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.position = 'top';
+                        c.options.plugins.legend.labels.font.size = 11;
+                        c.options.plugins.legend.labels.boxWidth = 40;
+                        c.options.plugins.legend.labels.padding = 10;
                     }
-                    if (c.options.scales) {
-                        if (c.options.scales.x) {
-                            delete c.options.scales.x.ticks.maxTicksLimit;
-                            delete c.options.scales.x.ticks.maxRotation;
-                            delete c.options.scales.x.ticks.minRotation;
-                        }
+                    if (c.options.scales && c.options.scales.x) {
+                        delete c.options.scales.x.ticks.maxTicksLimit;
+                        delete c.options.scales.x.ticks.maxRotation;
+                        delete c.options.scales.x.ticks.minRotation;
                     }
                     delete c.options.layout;
                 }
@@ -3896,18 +3873,18 @@
 
             [breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
-                    if (c.options.plugins) {
-                        if (c.options.plugins.legend) {
-                            c.options.plugins.legend.labels.font.size = 9;
-                            c.options.plugins.legend.labels.boxWidth = 10;
-                            c.options.plugins.legend.labels.padding = 4;
-                        }
+                    if (c.options.plugins && c.options.plugins.legend) {
+                        c.options.plugins.legend.labels.font.size = 9;
+                        c.options.plugins.legend.labels.boxWidth = 10;
+                        c.options.plugins.legend.labels.padding = 4;
                     }
                 }
             });
 
             [chartIndex, chartValue, breakdownChart, breakdownTeChart].forEach(c => {
                 if (c) {
+                    c.options.responsive = (c._prevResponsive !== undefined) ? c._prevResponsive : true;
+                    delete c._prevResponsive;
                     c.options.animation = true;
                 }
             });
