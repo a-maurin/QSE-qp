@@ -2144,6 +2144,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
         }
 
         function showAllMonths() {
@@ -2154,6 +2155,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
         }
 
         function hideAnomalousMonths() {
@@ -2169,6 +2171,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
         }
 
         function toggleFilterMonthsDropdown(event) {
@@ -2267,6 +2270,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
         }
 
         function getActiveData() {
@@ -2519,6 +2523,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
             const sel = document.getElementById('breakdown-month-select');
             if (sel && sel.value !== '') {
                 updateBreakdown(parseInt(sel.value, 10));
@@ -2767,9 +2772,18 @@
         function updateMultiYearComparison() {
             const container = document.getElementById('multiyear-comparison-container');
             if (!container) return;
+            if (typeof rawData === 'undefined' || !Array.isArray(rawData) || rawData.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
             const activeData = getActiveData();
-            if (activeData.length === 0) return;
-            const last = activeData[activeData.length - 1];
+            if (!activeData || activeData.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            const filteredData = activeData.filter(d => !isMonthExcluded(d.date));
+            const effectiveData = filteredData.length > 0 ? filteredData : activeData;
+            const last = effectiveData[effectiveData.length - 1];
 
             const qseFiscalMensuel = getContractuelNetFiscal(last);
             const qseBrutMensuel = last.brut_total || (last.traitement_brut + (last.sft || 0) + (last.primes || 0));
@@ -3138,6 +3152,7 @@
             updateTable();
             renderUnknownRubriquesBanner();
             renderCharts();
+            updateMultiYearComparison();
         }
 
         let breakdownChart;
@@ -3925,6 +3940,7 @@
         updateMetrics();
         updateTable();
         renderUnknownRubriquesBanner();
+        updateMultiYearComparison();
         if (typeof Chart !== 'undefined') {
             renderCharts();
         } else {
