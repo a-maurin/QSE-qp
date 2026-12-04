@@ -1823,6 +1823,211 @@ func TestCode202354EtRappelSansCodeRemunPrinc(t *testing.T) {
 	}
 }
 
+func TestExtractionInmEnteteEtFauxPositifs(t *testing.T) {
+	pad := strings.Repeat(" ", 130)
+	mkHeader := func(valLine string) string {
+		return strings.Join([]string{
+			pad + "     INDICE OU      TAUX HORAIRE",
+			pad + "   NB. D' HEURES       OU NBI      ",
+			pad + valLine,
+			"    CODE                                              ÉLÉMENTS                                                            À PAYER               À DÉDUIRE            POUR INFORMATION",
+			"101000 TRAITEMENT BRUT                                                                                            €           2028,18",
+		}, "\n")
+	}
+
+	if got := detectInmEnteteFromText(mkHeader("       0412")); got != 412 {
+		t.Errorf("InmEntete attendu 412, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("       0711                0,55")); got != 711 {
+		t.Errorf("InmEntete attendu 711, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("     151,67")); got != 0 {
+		t.Errorf("Heures décimales 151,67 ne doivent pas être prises pour un INM, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("      75,83")); got != 0 {
+		t.Errorf("Heures décimales 75,83 ne doivent pas être prises pour un INM, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("           ")); got != 0 {
+		t.Errorf("Colonne vide doit retourner 0, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("        120")); got != 0 {
+		t.Errorf("Nombre hors borne <300 doit retourner 0, obtenu %d", got)
+	}
+	if got := detectInmEnteteFromText(mkHeader("       2000")); got != 0 {
+		t.Errorf("Nombre hors borne >1500 doit retourner 0, obtenu %d", got)
+	}
+}
+
+func TestProtectionInmRetenueEtPriorite(t *testing.T) {
+	cfg := defaultAppConfig()
+	cfg.CorpsCible = "TE"
+	cfg.GradeCible = "B1"
+	cfg.QuotiteAuto = false
+	cfg.Quotite = 100.0
+	NormalizeConfig(&cfg)
+
+	pt := 4.92278
+	m1 := &DashboardData{
+		Date:             "2026-01",
+		MonthYear:        "JANVIER 2026",
+		TraitementBrut:   round(450 * pt),
+		PointIndice:      pt,
+		QuotiteAppliquee: 100,
+		OrigCaptured:     true,
+		NetAvantImpot:    2200,
+		NetPaye:          2000,
+		OrigNetAvantImpot: 2200,
+		OrigNetPaye:      2000,
+	}
+	m2Retenue := &DashboardData{
+		Date:             "2026-02",
+		MonthYear:        "FÉVRIER 2026",
+		TraitementBrut:   round(450 * pt * 0.80), // -20 % retenue grève/absence sans InmEntete
+		PointIndice:      pt,
+		QuotiteAppliquee: 100,
+		NoteAlerte:       "1 rubrique(s) inconnue(s)",
+		OrigCaptured:     true,
+		NetAvantImpot:    1800,
+		NetPaye:          1650,
+		OrigNetAvantImpot: 1800,
+		OrigNetPaye:      1650,
+	}
+	m3Entete := &DashboardData{
+		Date:             "2026-03",
+		MonthYear:        "MARS 2026",
+		TraitementBrut:   round(450 * pt * 0.70), // -30 % retenue mais InmEntete=450 présent
+		InmEntete:        450,
+		PointIndice:      pt,
+		QuotiteAppliquee: 100,
+		OrigCaptured:     true,
+		NetAvantImpot:    1600,
+		NetPaye:          1480,
+		OrigNetAvantImpot: 1600,
+		OrigNetPaye:      1480,
+	}
+
+	res := recalculateAllData([]*DashboardData{m1, m2Retenue, m3Entete}, cfg, SimulationOverrides{})
+	m1Out, m2Out, m3Out := res[0], res[1], res[2]
+
+	if m1Out.EchelonTitulaire == 0 {
+		t.Fatalf("EchelonTitulaire m1 attendu > 0")
+	}
+	if m2Out.EchelonTitulaire != m1Out.EchelonTitulaire {
+		t.Errorf("Échelon titulaire rétrogradé malgré retenue 20 %% : m1=%d, m2=%d", m1Out.EchelonTitulaire, m2Out.EchelonTitulaire)
+	}
+	if !strings.Contains(m2Out.NoteAlerte, "1 rubrique(s) inconnue(s)") ||
+		!strings.Contains(m2Out.NoteAlerte, "Retenue sur traitement détectée — INM titulaire maintenu") {
+		t.Errorf("NoteAlerte doit concaténer sans écraser, obtenu %q", m2Out.NoteAlerte)
+	}
+	if m3Out.EchelonTitulaire != m1Out.EchelonTitulaire {
+		t.Errorf("InmEntete=450 doit conserver l'échelon %d, obtenu %d", m1Out.EchelonTitulaire, m3Out.EchelonTitulaire)
+	}
+
+	// Priorité absolue SIM_INDICE > InmEntete
+	simIdx := 520.0
+	sim := computeSimulationProspective([]*DashboardData{m1, m3Entete}, cfg, SimulationOverrides{Indice: &simIdx})
+	if sim.InmReel != 450 {
+		t.Errorf("InmReel attendu 450 (depuis InmEntete), obtenu %d", sim.InmReel)
+	}
+	if sim.InmSimule != 520 {
+		t.Errorf("InmSimule attendu 520 (priorité SIM_INDICE), obtenu %d", sim.InmSimule)
+	}
+}
+
+func TestPlafondIrcantecTrancheB8PMSS(t *testing.T) {
+	// En 2026 : PMSS = 4005.00, plafond Tranche B = 7 * PMSS = 28035.00 (soit assiette totale max 8 * PMSS = 32040.00).
+	res40k := CalculerNetQSEParAnneeEtQuotite(2026, 40000.0, 0.0, 0.0, 100.0)
+	res32k := CalculerNetQSEParAnneeEtQuotite(2026, 32040.0, 0.0, 0.0, 100.0)
+	// La différence de retenues entre 40000 et 32040 ne doit provenir que de CSG/CRDS et URSSAF déplafonnée (0,40 %), sans IRCANTEC Tr. B supplémentaire.
+	b := GetBaremeSocial(2026)
+	deltaBrut := 40000.0 - 32040.0
+	expectedDeltaRet := deltaBrut*(b.AbattementFraisPro*(b.TauxCSGDeductible+b.TauxCSGNonDeductible+b.TauxCRDS)+b.TauxUrssafDeplafonnee)
+	actualDeltaRet := res40k.TotalRetenues - res32k.TotalRetenues
+	if math.Abs(actualDeltaRet-expectedDeltaRet) > 0.01 {
+		t.Errorf("Tranche B non plafonnée à 8*PMSS : delta retenues attendu %.2f, obtenu %.2f", expectedDeltaRet, actualDeltaRet)
+	}
+}
+
+func TestChevronHEAMillesimeAnterieur2023(t *testing.T) {
+	cfg := defaultAppConfig()
+	cfg.CorpsCible = "IPEF"
+	cfg.GradeCible = "IGPEF"
+	cfg.ModeComparaison = "ECHELON"
+	cfg.EchelonCible = 4 // HEA1 (TraitementAnnuelBrut > 0)
+	NormalizeConfig(&cfg)
+
+	p2026, err := ResoudreProfilTitulaire(cfg, 0, 4.92278)
+	if err != nil {
+		t.Fatalf("ResoudreProfilTitulaire 2026: %v", err)
+	}
+	p2022, err := ResoudreProfilTitulaire(cfg, 0, 4.68602)
+	if err != nil {
+		t.Fatalf("ResoudreProfilTitulaire 2022: %v", err)
+	}
+	expected2022 := p2026.Tib * (4.68602 / 4.92278)
+	if math.Abs(p2022.Tib-expected2022) > 0.01 {
+		t.Errorf("HEA pré-2023 attendu %.2f, obtenu %.2f", expected2022, p2022.Tib)
+	}
+}
+
+func TestComplementsRifseepEtendusEtRestrictionATE(t *testing.T) {
+	cfgIAE := defaultAppConfig()
+	cfgIAE.CorpsCible = "IAE"
+	cfgIAE.GradeCible = "IAE"
+	cfgIAE.ModeComparaison = "ECHELON"
+	cfgIAE.EchelonCible = 1
+	NormalizeConfig(&cfgIAE)
+
+	for _, tc := range []struct {
+		comp     string
+		expected float64
+	}{
+		{"DIRECTEUR_NATIONAL_OU_REGIONAL", 5000.0 / 12.0},
+		{"INFORMATIQUE:ANALYSTE", 3935.0 / 12.0},
+		{"COMITE_DOMAINE:EXPERT", 1200.0 / 12.0},
+	} {
+		cfg := cfgIAE
+		cfg.TeComplement = tc.comp
+		p, err := ResoudreProfilTitulaire(cfg, 0, 4.92278)
+		if err != nil {
+			t.Fatalf("IAE %s: %v", tc.comp, err)
+		}
+		if math.Abs(p.Complement-tc.expected) > 0.01 {
+			t.Errorf("IAE %s: attendu %.2f, obtenu %.2f", tc.comp, tc.expected, p.Complement)
+		}
+	}
+
+	cfgAA := defaultAppConfig()
+	cfgAA.CorpsCible = "AAAE_ATAE"
+	cfgAA.GradeCible = "C2"
+	cfgAA.ModeComparaison = "ECHELON"
+	cfgAA.EchelonCible = 1
+	cfgAA.TeComplement = "IDF_TRANSITOIRE_AVANT_2021"
+	NormalizeConfig(&cfgAA)
+	pAA, err := ResoudreProfilTitulaire(cfgAA, 0, 4.92278)
+	if err != nil {
+		t.Fatalf("AAAE_ATAE C2: %v", err)
+	}
+	if math.Abs(pAA.Complement-(380.0/12.0)) > 0.01 {
+		t.Errorf("AAAE_ATAE C2 IDF_TRANSITOIRE attendu %.2f, obtenu %.2f", 380.0/12.0, pAA.Complement)
+	}
+
+	cfgATE := defaultAppConfig()
+	cfgATE.CorpsCible = "ATE"
+	cfgATE.GradeCible = "AT"
+	cfgATE.ModeComparaison = "ECHELON"
+	cfgATE.EchelonCible = 1
+	cfgATE.TeComplement = "INFORMATIQUE:ANALYSTE"
+	NormalizeConfig(&cfgATE)
+	pATE, err := ResoudreProfilTitulaire(cfgATE, 0, 4.92278)
+	if err != nil {
+		t.Fatalf("ATE: %v", err)
+	}
+	if pATE.Complement != 0 {
+		t.Errorf("ATE doit ignorer tout complément hors IDF/BMI, obtenu %.2f", pATE.Complement)
+	}
+}
+
 
 
 

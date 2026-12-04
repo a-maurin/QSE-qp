@@ -45,6 +45,26 @@ func sanitizeIdent(s string) string {
 	return b.String()
 }
 
+func sanitizeComplementIdent(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(s)) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' || r == '+' || r == ':' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func isValidTeComplement(s string) bool {
+	switch s {
+	case "NONE", "IDF", "BMI", "GUYANE", "CORSE", "REFERENT_THEMATIQUE",
+		"DIRECTEUR_NATIONAL_OU_REGIONAL", "DIRECTEUR_ADJOINT_OU_DELEGUE_PNM_FACADE",
+		"AAE_1ER_GRADE_3E_POSTE_DN_G4", "IDF_TRANSITOIRE_AVANT_2021":
+		return true
+	}
+	return strings.HasPrefix(s, "INFORMATIQUE:") || strings.HasPrefix(s, "COMITE_DOMAINE:")
+}
+
 func logAudit(msg string) {
 	auditMu.Lock()
 	defer auditMu.Unlock()
@@ -215,10 +235,11 @@ func NormalizeConfig(cfg *AppConfig) {
 		cfg.ReformeMillesime = "2026-11"
 	}
 
-	cfg.TeComplement = sanitizeIdent(cfg.TeComplement)
-	switch cfg.TeComplement {
-	case "NONE", "IDF", "BMI", "GUYANE", "CORSE", "REFERENT_THEMATIQUE":
-	default:
+	cfg.TeComplement = sanitizeComplementIdent(cfg.TeComplement)
+	if !isValidTeComplement(cfg.TeComplement) {
+		cfg.TeComplement = "NONE"
+	}
+	if cfg.CorpsCible == "ATE" && cfg.TeComplement != "NONE" && cfg.TeComplement != "IDF" && cfg.TeComplement != "BMI" {
 		cfg.TeComplement = "NONE"
 	}
 	switch strings.ToUpper(strings.TrimSpace(cfg.TeCiaMode)) {
@@ -433,8 +454,8 @@ func readConfig() AppConfig {
 				hasTeGroupe = true
 			}
 		case "TE_COMPLEMENT":
-			valUpper := strings.ToUpper(val)
-			if valUpper == "NONE" || valUpper == "IDF" || valUpper == "BMI" || valUpper == "GUYANE" || valUpper == "CORSE" || valUpper == "REFERENT_THEMATIQUE" {
+			valUpper := sanitizeComplementIdent(val)
+			if isValidTeComplement(valUpper) {
 				config.TeComplement = valUpper
 			}
 		case "TE_CIA_MODE":

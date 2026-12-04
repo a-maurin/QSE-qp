@@ -19,7 +19,7 @@ import (
 
 const (
 	CacheVersionCurrent  = 2
-	ParserVersionCurrent = 3
+	ParserVersionCurrent = 4
 )
 
 type PrimeConfig struct {
@@ -93,6 +93,7 @@ type DashboardData struct {
 	ImpactNetPscAlan        float64  `json:"impact_net_psc_alan"`
 	QuotiteDetectee         float64            `json:"quotite_detectee,omitempty"`
 	QuotiteAppliquee        float64            `json:"quotite_appliquee"`
+	InmEntete               int                `json:"inm_entete,omitempty"`
 	TotalBrutBulletin       float64            `json:"total_brut_bulletin,omitempty"`
 	TotalRetenuesBulletin   float64            `json:"total_retenues_bulletin,omitempty"`
 	RubriquesInconnues      []RubriqueInconnue `json:"rubriques_inconnues,omitempty"`
@@ -269,6 +270,7 @@ type ParsedBulletin struct {
 	ImpotSource           *float64         `json:"impot_source,omitempty"`
 	NetPaye               *float64         `json:"net_paye,omitempty"`
 	QuotiteDetectee       float64          `json:"quotite_detectee,omitempty"`
+	InmEntete             int              `json:"inm_entete,omitempty"`
 	TexteIllisible        bool             `json:"texte_illisible,omitempty"`
 }
 

@@ -260,6 +260,8 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 	NormalizeConfig(&config)
 
 	// 1. Recalculer le volet contractuel (quotité mensuelle, SFT, mutuelle, corrections) et le comparatif titulaire (jamais de contamination par SIM_INDICE)
+	var prevTraitementBrut, prevQuotite float64
+	var prevInm int
 	for _, d := range allData {
 		annee := extractYear(d.Date)
 		bareme := GetBaremeSocial(annee)
@@ -342,8 +344,21 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 				pt = getPointIndice(d.Date)
 			}
 			inmQSE := 0
-			if d.TraitementBrut > 0 && pt > 0 && tauxRem > 0 {
+			retenueDetectee := false
+			if d.InmEntete >= 300 && d.InmEntete <= 1500 {
+				inmQSE = d.InmEntete
+			} else if prevInm > 0 && prevTraitementBrut > 0 && math.Abs(quotiteMois-prevQuotite) < 0.01 &&
+				d.TraitementBrut > 0 && d.TraitementBrut < prevTraitementBrut*0.95 {
+				inmQSE = prevInm
+				retenueDetectee = true
+				d.NoteAlerte = appendNoteAlerte(d.NoteAlerte, "Retenue sur traitement détectée — INM titulaire maintenu")
+			} else if d.TraitementBrut > 0 && pt > 0 && tauxRem > 0 {
 				inmQSE = int(math.Round(d.TraitementBrut / (pt * tauxRem)))
+			}
+			if !retenueDetectee && inmQSE > 0 && d.TraitementBrut > 0 {
+				prevInm = inmQSE
+				prevTraitementBrut = d.TraitementBrut
+				prevQuotite = quotiteMois
 			}
 			profil, err := ResoudreProfilTitulaire(cfgMois, inmQSE, pt)
 			var tibTE, baseIfseTE, complTE, ciaMensuel float64
@@ -410,7 +425,9 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	bareme := GetBaremeSocial(annee)
 
 	inmReel := 0
-	if lastReelCopy.PointIndice > 0 && tauxRem > 0 {
+	if lastReelCopy.InmEntete >= 300 && lastReelCopy.InmEntete <= 1500 {
+		inmReel = lastReelCopy.InmEntete
+	} else if lastReelCopy.PointIndice > 0 && tauxRem > 0 {
 		inmReel = int(math.Round(lastReelCopy.TraitementBrut / (lastReelCopy.PointIndice * tauxRem)))
 	}
 	echelonTEReel := 0
@@ -481,7 +498,11 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	projete.NetFixeMensuel = round(projete.NetFixeMensuel + deltaNet - (newSftNet - oldSftNet))
 
 	inmSimule := 0
-	if projete.PointIndice > 0 && tauxRem > 0 {
+	if overrides.Indice != nil && *overrides.Indice > 0 {
+		inmSimule = int(math.Round(*overrides.Indice))
+	} else if projete.InmEntete >= 300 && projete.InmEntete <= 1500 {
+		inmSimule = projete.InmEntete
+	} else if projete.PointIndice > 0 && tauxRem > 0 {
 		inmSimule = int(math.Round(projete.TraitementBrut / (projete.PointIndice * tauxRem)))
 	}
 	echelonTESimule := 0

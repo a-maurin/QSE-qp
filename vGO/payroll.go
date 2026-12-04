@@ -185,7 +185,7 @@ func CalculerNetQSEParAnneeEtQuotite(annee int, tib, primes, sft, quotite float6
 	brutGlobal := brutHorsSFT + sft
 	assietteCSG := brutGlobal * b.AbattementFraisPro
 	partPlafonnee := math.Min(brutHorsSFT, pmss)
-	partTrancheB := math.Max(0, brutHorsSFT-pmss)
+	partTrancheB := math.Min(math.Max(0, brutHorsSFT-pmss), 7.0*pmss)
 
 	csgD := assietteCSG * b.TauxCSGDeductible
 	csgND := assietteCSG * b.TauxCSGNonDeductible
@@ -467,9 +467,23 @@ func resolveComplementMensuel(c RifseepCorps, gr RifseepGrade, complement string
 		}
 	}
 	if len(c.ComplementsAnnuels) > 0 {
-		if comp == "CORSE" {
-			if v, ok := c.ComplementsAnnuels["corse"].(float64); ok {
-				return v / 12.0
+		if v, ok := c.ComplementsAnnuels[strings.ToLower(comp)].(float64); ok {
+			return v / 12.0
+		}
+		if comp == "IDF_TRANSITOIRE_AVANT_2021" {
+			if subMap, ok := c.ComplementsAnnuels["idf_transitoire_avant_2021"].(map[string]interface{}); ok {
+				if v, ok := subMap[strings.ToUpper(gr.Code)].(float64); ok {
+					return v / 12.0
+				}
+			}
+		}
+		if idx := strings.Index(comp, ":"); idx > 0 {
+			prefix := strings.ToLower(comp[:idx])
+			subKey := strings.ToLower(comp[idx+1:])
+			if subMap, ok := c.ComplementsAnnuels[prefix].(map[string]interface{}); ok {
+				if v, ok := subMap[subKey].(float64); ok {
+					return v / 12.0
+				}
 			}
 		}
 	}
@@ -519,9 +533,13 @@ func ResoudreProfilTitulaire(cfg AppConfig, inmAgent int, pointIndice float64) (
 		}
 	}
 
+	const pointIndiceRef2023 = 4.92278
 	tibTP := float64(selected.INM) * pointIndice
 	if selected.TraitementAnnuelBrut > 0 {
 		tibTP = selected.TraitementAnnuelBrut / 12.0
+		if pointIndice > 0 && pointIndice < pointIndiceRef2023 {
+			tibTP = tibTP * (pointIndice / pointIndiceRef2023)
+		}
 	} else if pointIndice >= 4.92 && selected.INM > 0 && selected.INM <= 370 && tibTP < SmicBrutMensuel2026 {
 		// Indemnité différentielle SMIC (décret n° 91-769) : plancher SMIC brut 2026 sur les premiers échelons C
 		tibTP = SmicBrutMensuel2026

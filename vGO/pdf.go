@@ -43,6 +43,7 @@ var (
 	dupParenSuffixRegex   = regexp.MustCompile(`\s*\(\d+\)\s*$`)
 	dupDashSuffixRegex    = regexp.MustCompile(`-\d+\s*$`)
 	pdfExtInsensitiveRe   = regexp.MustCompile(`(?i)\.pdf$`)
+	inmEnteteTokenRegex   = regexp.MustCompile(`^\d{3,4}$`)
 )
 
 func snapQuotiteStatutaire(pct float64) float64 {
@@ -74,6 +75,80 @@ func detectQuotiteFromText(text string) float64 {
 		}
 	}
 	return 0
+}
+
+// detectInmEnteteFromText extrait l'indice majoré imprimé en en-tête ENSAP sous la colonne
+// INDICE OU NB. D' HEURES, en n'acceptant que les entiers purs entre 300 et 1500.
+func detectInmEnteteFromText(text string) int {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	limit := len(lines)
+	if limit > 35 {
+		limit = 35
+	}
+	for i := 0; i < limit; i++ {
+		upper := strings.ToUpper(lines[i])
+		idx := strings.Index(upper, "INDICE")
+		if idx < 0 {
+			continue
+		}
+		colStart := utf8.RuneCountInString(upper[:idx])
+		tauxStart := -1
+		if idxTaux := strings.Index(upper[idx:], "TAUX"); idxTaux > 0 {
+			tauxStart = utf8.RuneCountInString(upper[:idx+idxTaux])
+		}
+		scanEnd := i + 9
+		if scanEnd > len(lines) {
+			scanEnd = len(lines)
+		}
+		for j := i + 1; j < scanEnd; j++ {
+			candUpper := strings.ToUpper(lines[j])
+			if strings.Contains(candUpper, "À PAYER") || strings.Contains(candUpper, "A PAYER") ||
+				strings.Contains(candUpper, "À DÉDUIRE") || strings.Contains(candUpper, "A DEDUIRE") {
+				break
+			}
+			runes := []rune(lines[j])
+			start := colStart - 4
+			if start < 0 {
+				start = 0
+			}
+			if start >= len(runes) {
+				continue
+			}
+			end := colStart + 16
+			if tauxStart > colStart && tauxStart < end {
+				end = tauxStart
+			}
+			if end > len(runes) {
+				end = len(runes)
+			}
+			if end <= start {
+				continue
+			}
+			for _, tok := range strings.Fields(string(runes[start:end])) {
+				if !inmEnteteTokenRegex.MatchString(tok) {
+					continue
+				}
+				if val, err := strconv.Atoi(tok); err == nil && val >= 300 && val <= 1500 {
+					return val
+				}
+			}
+		}
+		break
+	}
+	return 0
+}
+
+func appendNoteAlerte(existing, addition string) string {
+	if addition == "" {
+		return existing
+	}
+	if existing == "" {
+		return addition
+	}
+	if strings.Contains(existing, addition) {
+		return existing
+	}
+	return existing + " ; " + addition
 }
 
 func parseFrenchAmount(raw string) (float64, error) {
@@ -333,6 +408,7 @@ func extractParsedBulletinFromText(text string) *ParsedBulletin {
 		TotalRetenuesBulletin: round(totRet),
 		TotalPatronalBulletin: round(totPat),
 		QuotiteDetectee:       detectQuotiteFromText(text),
+		InmEntete:             detectInmEnteteFromText(text),
 	}
 
 	for _, line := range lines {
@@ -785,7 +861,9 @@ func buildDashboardDataFromParsed(parsed *ParsedBulletin, filePath string, confi
 	if tBrut > 0 || strings.EqualFold(config.ModeComparaison, "ECHELON") {
 		tauxRem := TauxRemunerationQuotite(quotiteMois)
 		inmQSE := 0
-		if tBrut > 0 && pointIndice > 0 && tauxRem > 0 {
+		if parsed.InmEntete >= 300 && parsed.InmEntete <= 1500 {
+			inmQSE = parsed.InmEntete
+		} else if tBrut > 0 && pointIndice > 0 && tauxRem > 0 {
 			inmQSE = int(math.Round(tBrut / (pointIndice * tauxRem)))
 		}
 		cfgMois := config
@@ -801,7 +879,7 @@ func buildDashboardDataFromParsed(parsed *ParsedBulletin, filePath string, confi
 		} else {
 			tibTE = tBrut
 			logAudit(fmt.Sprintf("Erreur résolution profil titulaire (%s/%s, INM %d): %v", config.CorpsCible, config.GradeCible, inmQSE, err))
-			noteAlerte = fmt.Sprintf("Alerte: profil %s/%s (INM %d) non résolu", config.CorpsCible, config.GradeCible, inmQSE)
+			noteAlerte = appendNoteAlerte(noteAlerte, fmt.Sprintf("Alerte: profil %s/%s (INM %d) non résolu", config.CorpsCible, config.GradeCible, inmQSE))
 		}
 		primesTEFixe = baseIfseTE + complTE
 		primesTE = primesTEFixe + ciaTE
@@ -831,11 +909,11 @@ func buildDashboardDataFromParsed(parsed *ParsedBulletin, filePath string, confi
 		netFixeMensuel = 0
 	}
 
-	if tBrut == 0 && noteAlerte == "" {
+	if tBrut == 0 {
 		if netPayeAjuste <= 0 && netAvantVal <= 0 {
-			noteAlerte = "Bulletin atypique (traitement indiciaire brut absent, net perçu nul)"
+			noteAlerte = appendNoteAlerte(noteAlerte, "Bulletin atypique (traitement indiciaire brut absent, net perçu nul)")
 		} else {
-			noteAlerte = "Bulletin accessoire (indemnités ou rappels sans traitement indiciaire)"
+			noteAlerte = appendNoteAlerte(noteAlerte, "Bulletin accessoire (indemnités ou rappels sans traitement indiciaire)")
 		}
 	}
 
@@ -858,6 +936,7 @@ func buildDashboardDataFromParsed(parsed *ParsedBulletin, filePath string, confi
 		ImpactNetPscAlan:        round(impactNetPscAlan),
 		QuotiteDetectee:         quotiteDetectee,
 		QuotiteAppliquee:        quotiteMois,
+		InmEntete:               parsed.InmEntete,
 		TotalBrutBulletin:       round(parsed.TotalBrutBulletin),
 		TotalRetenuesBulletin:   round(parsed.TotalRetenuesBulletin),
 		RubriquesInconnues:      rubriquesInconnues,

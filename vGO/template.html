@@ -2572,7 +2572,7 @@
             }
 
             let tibTP = (selected.traitement_annuel_brut && selected.traitement_annuel_brut > 0)
-                ? (selected.traitement_annuel_brut / 12.0)
+                ? ((selected.traitement_annuel_brut / 12.0) * (pointIndice > 0 && pointIndice < 4.92278 ? (pointIndice / 4.92278) : 1.0))
                 : (selected.inm * pointIndice);
             if (!(selected.traitement_annuel_brut > 0) && pointIndice >= 4.92 && selected.inm > 0 && selected.inm <= 370 && tibTP < 1823.03) {
                 tibTP = 1823.03;
@@ -2601,8 +2601,20 @@
                 if (comp !== 'NONE') {
                     if (rGrade.complements_mensuel && rGrade.complements_mensuel[comp] !== undefined) {
                         complTP = rGrade.complements_mensuel[comp];
-                    } else if (comp === 'CORSE' && rCorps.complements_annuels && typeof rCorps.complements_annuels.corse === 'number') {
-                        complTP = rCorps.complements_annuels.corse / 12.0;
+                    } else if (rCorps.complements_annuels) {
+                        const ca = rCorps.complements_annuels;
+                        const flatVal = ca[comp.toLowerCase()];
+                        if (typeof flatVal === 'number') {
+                            complTP = flatVal / 12.0;
+                        } else if (comp === 'IDF_TRANSITOIRE_AVANT_2021' && ca.idf_transitoire_avant_2021 && typeof ca.idf_transitoire_avant_2021[grade] === 'number') {
+                            complTP = ca.idf_transitoire_avant_2021[grade] / 12.0;
+                        } else if (comp.includes(':')) {
+                            const [prefix, subKey] = comp.split(':', 2);
+                            const subObj = ca[prefix.toLowerCase()];
+                            if (subObj && typeof subObj[subKey.toLowerCase()] === 'number') {
+                                complTP = subObj[subKey.toLowerCase()] / 12.0;
+                            }
+                        }
                     }
                 }
             }
@@ -2670,7 +2682,7 @@
             const brutGlobal = brutHorsSft + sft;
             const assietteCSG = brutGlobal * rates.abattement;
             const partPlafonnee = Math.min(brutHorsSft, pmss);
-            const partTrancheB = Math.max(0, brutHorsSft - pmss);
+            const partTrancheB = Math.min(Math.max(0, brutHorsSft - pmss), 7.0 * pmss);
 
             const csgD = assietteCSG * rates.csgD;
             const csgND = assietteCSG * rates.csgND;
@@ -2771,6 +2783,9 @@
             }
 
             let grilleNonVerifiee = false;
+            let prevTraitementBrut = 0;
+            let prevQuotite = 0;
+            let prevInm = 0;
             for (let i = 0; i < rawData.length; i++) {
                 const d = rawData[i];
                 const qMois = resolveQuotiteMois_JS(d, quotiteAuto, quotite);
@@ -2791,9 +2806,28 @@
                 }
 
                 if ((d.traitement_brut > 0 && ptIndice > 0) || modeComp === 'ECHELON') {
-                    const inmAgent = (d.traitement_brut > 0 && ptIndice > 0 && tauxRemMois > 0)
-                        ? Math.round(d.traitement_brut / (ptIndice * tauxRemMois))
-                        : 0;
+                    let inmAgent = 0;
+                    let retenueDetectee = false;
+                    if (d.inm_entete >= 300 && d.inm_entete <= 1500) {
+                        inmAgent = d.inm_entete;
+                    } else if (prevInm > 0 && prevTraitementBrut > 0 && Math.abs(qMois - prevQuotite) < 0.01 &&
+                        d.traitement_brut > 0 && d.traitement_brut < prevTraitementBrut * 0.95) {
+                        inmAgent = prevInm;
+                        retenueDetectee = true;
+                        const msgRet = "Retenue sur traitement détectée — INM titulaire maintenu";
+                        if (!d.note_alerte) {
+                            d.note_alerte = msgRet;
+                        } else if (!d.note_alerte.includes(msgRet)) {
+                            d.note_alerte = d.note_alerte + " ; " + msgRet;
+                        }
+                    } else if (d.traitement_brut > 0 && ptIndice > 0 && tauxRemMois > 0) {
+                        inmAgent = Math.round(d.traitement_brut / (ptIndice * tauxRemMois));
+                    }
+                    if (!retenueDetectee && inmAgent > 0 && d.traitement_brut > 0) {
+                        prevInm = inmAgent;
+                        prevTraitementBrut = d.traitement_brut;
+                        prevQuotite = qMois;
+                    }
                     const profil = resoudreProfilTitulaire_JS(cfgMois, inmAgent, ptIndice);
                     let tibTE = d.traitement_brut;
                     let baseIfseTE = 0;
@@ -4443,8 +4477,51 @@
                         opts.push({ value: key, label: labelsMap[key] || key });
                     }
                 });
-            } else if (rCorps?.complements_annuels && typeof rCorps.complements_annuels.corse === 'number') {
-                opts.push({ value: 'CORSE', label: `Corse (+${rCorps.complements_annuels.corse} €/an)` });
+            } else if (rCorps?.complements_annuels) {
+                const annualLabels = {
+                    CORSE: 'Corse',
+                    DIRECTEUR_NATIONAL_OU_REGIONAL: 'Direction nationale ou régionale',
+                    DIRECTEUR_ADJOINT_OU_DELEGUE_PNM_FACADE: 'Direction adjointe / délégué PNM ou façade',
+                    AAE_1ER_GRADE_3E_POSTE_DN_G4: 'AAE 1er grade — 3e poste DN G4',
+                    IDF_TRANSITOIRE_AVANT_2021: 'IDF transitoire (avant 2021)'
+                };
+                const subLabels = {
+                    INFORMATIQUE: {
+                        ANALYSTE: 'Fonctions informatiques — Analyste',
+                        PROGRAMMEUR_PUPITREUR: 'Fonctions informatiques — Programmeur / pupitreur',
+                        CHEF_PROGRAMMEUR: 'Fonctions informatiques — Chef programmeur',
+                        CHEF_EXPLOITATION_SYSTEMES: "Fonctions informatiques — Chef d'exploitation systèmes",
+                        CHEF_PROJET_EXPLOITATION_SYSTEMES: 'Fonctions informatiques — Chef de projet / exploitation systèmes',
+                        AGENT_TRAITEMENT: 'Fonctions informatiques — Agent de traitement',
+                        PUPITREUR: 'Fonctions informatiques — Pupitreur'
+                    },
+                    COMITE_DOMAINE: {
+                        EXPERT_INTERNATIONAL: 'Comité de domaine — Expert international',
+                        EXPERT: 'Comité de domaine — Expert',
+                        SPECIALISTE: 'Comité de domaine — Spécialiste'
+                    }
+                };
+                Object.entries(rCorps.complements_annuels).forEach(([k, v]) => {
+                    const upperK = k.toUpperCase();
+                    if (typeof v === 'number') {
+                        const lbl = annualLabels[upperK] || k.replace(/_/g, ' ');
+                        opts.push({ value: upperK, label: `${lbl} (+${v} €/an)` });
+                    } else if (v && typeof v === 'object') {
+                        if (upperK === 'IDF_TRANSITOIRE_AVANT_2021') {
+                            if (typeof v[grade] === 'number') {
+                                opts.push({ value: 'IDF_TRANSITOIRE_AVANT_2021', label: `${annualLabels.IDF_TRANSITOIRE_AVANT_2021} (+${v[grade]} €/an)` });
+                            }
+                        } else {
+                            Object.entries(v).forEach(([subK, subV]) => {
+                                if (typeof subV === 'number') {
+                                    const upperSub = subK.toUpperCase();
+                                    const lbl = subLabels[upperK]?.[upperSub] || `${k.replace(/_/g, ' ')} — ${subK.replace(/_/g, ' ')}`;
+                                    opts.push({ value: `${upperK}:${upperSub}`, label: `${lbl} (+${subV} €/an)` });
+                                }
+                            });
+                        }
+                    }
+                });
             }
             sel.innerHTML = '';
             opts.forEach(o => {
