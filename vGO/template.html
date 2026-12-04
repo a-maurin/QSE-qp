@@ -2293,6 +2293,15 @@
             return d.net_paye || d.net_avant_impot;
         }
 
+        function getBase100Salary(d) {
+            if (!d) return 0;
+            if (d.net_fixe_mensuel > 0) return d.net_fixe_mensuel;
+            if (d.net_recurrent_symetrique > 0) return d.net_recurrent_symetrique;
+            if (d.net_recurrent > 0) return d.net_recurrent;
+            const fallback = getSalary(d);
+            return fallback > 0 ? fallback : 0;
+        }
+
         function getContractuelNetFiscal(d) {
             if (!d) return 0;
             const sftNet = (d.sft || 0) * (1.0 - 0.097 * 0.9825);
@@ -3075,7 +3084,7 @@
                 return;
             }
             const baseRefData = getBase100Data();
-            const baseSalary = baseRefData ? getSalary(baseRefData) : 0;
+            const baseSalary = getBase100Salary(baseRefData);
 
             const corpsTag = CONFIG.CORPS_CIBLE || 'Titulaire';
             const thTeBrut = document.getElementById('th-te-brut');
@@ -3422,6 +3431,14 @@
             } else if (d.date === '2024-07') {
                 note += '\n⚠️ Régularisation acompte (-1 801 €)';
             }
+            const baseRef = typeof getBase100Data === 'function' ? getBase100Data() : null;
+            if (!excludePrimes && baseRef && baseRef.date === d.date) {
+                const baseRefFixe = getBase100Salary(baseRef);
+                const baseRefShown = getSalary(baseRef);
+                if (baseRefFixe > 0 && baseRefShown > 0 && Math.abs(baseRefShown - baseRefFixe) > 1) {
+                    note += `\nℹ️ Base 100 calée sur le salaire fixe mensuel (${fmtEuroSimple(baseRefFixe)})`;
+                }
+            }
             return note;
         }
 
@@ -3455,7 +3472,7 @@
             const labels = activeData.map(d => d.month_year);
 
             // Salary normalization base is chosen by user or defaults to first month of activeData
-            const baseSalary = getSalary(baseRefData);
+            const baseSalary = getBase100Salary(baseRefData);
 
             // TE base for normalization is simulated TE net in the selected reference month
             const refTeNet = getTeComparableNet(baseRefData);
@@ -3512,9 +3529,15 @@
                 return (item && item.note_alerte) ? '#ffffff' : '#3b82f6';
             };
 
+            const refSalaryDisplayed = getSalary(baseRefData);
+            const hasRefPrimesOffset = !excludePrimes && baseSalary > 0 && refSalaryDisplayed > 0 && Math.abs(refSalaryDisplayed - baseSalary) > 1;
+            const salaryBaseLabel = hasRefPrimesOffset
+                ? `Index Salaire Net (Base 100 : fixe ${baseRefData.month_year})`
+                : `Index Salaire Net (Base 100 : ${baseRefData.month_year})`;
+
             const datasetsIndex = [
                 {
-                    label: `Index Salaire Net (Base 100 : ${baseRefData.month_year})`,
+                    label: salaryBaseLabel,
                     data: normSalary,
                     borderColor: '#3b82f6',
                     borderWidth: 3,
