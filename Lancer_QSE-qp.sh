@@ -4,10 +4,21 @@
 # Section 7b Attribution: QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+ARGS=()
+for arg in "$@"; do
+    if [ -e "$arg" ]; then
+        ABS_DIR="$(cd "$(dirname "$arg")" && pwd)"
+        ARGS+=("$ABS_DIR/$(basename "$arg")")
+    else
+        ARGS+=("$arg")
+    fi
+done
+
 cd "$DIR/vGO" || exit 1
 
 if [ -f "./QSE-qp" ]; then
-    ./QSE-qp "$@"
+    ./QSE-qp "${ARGS[@]}"
 else
-    go run . "$@"
+    go run . "${ARGS[@]}"
 fi

@@ -1,5 +1,12 @@
 /*
  * Copyright (C) 2026 Maurin Aguirre
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Section 7b Additional Requirement:
  * Preservation of Author Attribution and Legal Notices:
  * QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
  */
@@ -579,6 +586,17 @@ func getCandidateDownloadDirs(config AppConfig) []string {
 		}
 		candidates = append(candidates, filepath.Join(homeDir, "Téléchargements"))
 		candidates = append(candidates, filepath.Join(homeDir, "Downloads"))
+	}
+
+	if runtime.GOOS == "windows" {
+		for _, envKey := range []string{"OneDrive", "OneDriveCommercial", "OneDriveConsumer", "USERPROFILE"} {
+			if base := strings.TrimSpace(os.Getenv(envKey)); base != "" {
+				candidates = append(candidates,
+					filepath.Join(base, "Téléchargements"),
+					filepath.Join(base, "Downloads"),
+				)
+			}
+		}
 	}
 
 	seen := make(map[string]bool)

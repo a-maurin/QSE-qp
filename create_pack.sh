@@ -23,12 +23,13 @@ cp Lancer_QSE-qp.bat QSE-qp_pack/
 cp Lancer_QSE-qp.sh QSE-qp_pack/
 chmod +x QSE-qp_pack/Lancer_QSE-qp.sh
 cp README.md QSE-qp_pack/
+cp LICENSE QSE-qp_pack/
+cp THIRD_PARTY_NOTICES.txt QSE-qp_pack/
 cp Lisez_moi_Lancement.txt QSE-qp_pack/
 cp vGO/QSE-qp.exe QSE-qp_pack/vGO/
 cp vGO/QSE-qp QSE-qp_pack/vGO/
 chmod +x QSE-qp_pack/vGO/QSE-qp
 cp vGO/config.txt.dist QSE-qp_pack/vGO/config.txt
-cp vGO/template.html QSE-qp_pack/vGO/
 cp vGO/grille_te.csv QSE-qp_pack/vGO/
 cp -r vGO/data QSE-qp_pack/vGO/data
 

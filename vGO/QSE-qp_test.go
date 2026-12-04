@@ -1,3 +1,16 @@
+/*
+ * Copyright (C) 2026 Maurin Aguirre
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Section 7b Additional Requirement:
+ * Preservation of Author Attribution and Legal Notices:
+ * QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
+ */
+
 package main
 
 import (
@@ -1250,6 +1263,193 @@ func TestLot2_HTTPConcurrencyAndGracefulShutdown(t *testing.T) {
 	case <-shutdownCh:
 	case <-time.After(1 * time.Second):
 		t.Errorf("Le signal shutdownCh n'a pas été émis par /api/shutdown")
+	}
+}
+
+func TestLot4_TempsPartielsEtProfilsComplets(t *testing.T) {
+	_ = loadReferentiels()
+	pt := 4.92278
+
+	// 1. Quotités 50 %, 60 %, 70 %, 90 % (32/35e)
+	if math.Abs(TauxRemunerationQuotite(90.0)-(32.0/35.0)) > 1e-6 {
+		t.Errorf("Quotité 90 %% doit valoir 32/35e")
+	}
+	for _, q := range []float64{50.0, 60.0, 70.0} {
+		if math.Abs(TauxRemunerationQuotite(q)-(q/100.0)) > 1e-6 {
+			t.Errorf("Quotité %.0f %% doit valoir %.2f", q, q/100.0)
+		}
+		cfg := defaultAppConfig()
+		cfg.Quotite = q
+		ciaFull := CalculerCiaProfil(defaultAppConfig())
+		ciaPart := CalculerCiaProfil(cfg)
+		if math.Abs(ciaPart-ciaFull*(q/100.0)) > 0.01 {
+			t.Errorf("CIA sous 80 %% (%.0f %%) attendu %.2f, obtenu %.2f", q, ciaFull*(q/100.0), ciaPart)
+		}
+	}
+
+	// 2. Profils C2, A2, A+1, A+2 et DECRET_86_83 + compléments (IDF, BMI, GUYANE, REFERENT_THEMATIQUE, CORSE)
+	cases := []struct {
+		statut, cat, corps, grade, groupe, srv, compl string
+		inm                                           int
+		wantComplPos                                  bool
+	}{
+		{"QSE", "C2", "AAAE_ATAE", "C2", "G2", "TERRITORIAL", "CORSE", 380, true},
+		{"QSE", "A2", "IAE", "IDAE", "G2", "NATIONAL", "CORSE", 650, true},
+		{"QSE", "A+1", "IPEF", "ICPEF", "G2-1", "NATIONAL", "NONE", 850, false},
+		{"QSE", "A+2", "IPEF", "IGPEF", "G1", "NATIONAL", "NONE", 1100, false},
+		{"DECRET_86_83", "B1", "TE", "B1", "G3", "TERRITORIAL", "IDF", 420, true},
+		{"DECRET_86_83", "B1", "TE", "B1", "G3", "TERRITORIAL", "BMI", 420, true},
+		{"DECRET_86_83", "B1", "TE", "B1", "G3", "TERRITORIAL", "GUYANE", 420, true},
+		{"DECRET_86_83", "B1", "TE", "B1", "G3", "TERRITORIAL", "REFERENT_THEMATIQUE", 420, true},
+	}
+	for _, tc := range cases {
+		cfg := defaultAppConfig()
+		cfg.StatutAgent = tc.statut
+		cfg.CategorieQSE = tc.cat
+		cfg.CorpsCible = tc.corps
+		cfg.GradeCible = tc.grade
+		cfg.GroupeCible = tc.groupe
+		cfg.TypeService = tc.srv
+		cfg.TeComplement = tc.compl
+		p, err := ResoudreProfilTitulaire(cfg, tc.inm, pt)
+		if err != nil {
+			t.Fatalf("Profil %s/%s/%s erreur: %v", tc.corps, tc.grade, tc.compl, err)
+		}
+		if p.Tib <= 0 || p.IfseBase <= 0 {
+			t.Errorf("Profil %s/%s TIB/IFSE nuls: %.2f / %.2f", tc.corps, tc.grade, p.Tib, p.IfseBase)
+		}
+		if tc.wantComplPos && p.Complement <= 0 {
+			t.Errorf("Complément %s attendu > 0 pour %s/%s", tc.compl, tc.corps, tc.grade)
+		}
+	}
+
+	// 3. Wrapper legacy CalculerJourDepassement
+	var items []*DashboardData
+	for m := 1; m <= 12; m++ {
+		items = append(items, &DashboardData{
+			Date:                    fmt.Sprintf("2025-%02d", m),
+			MonthYear:               fmt.Sprintf("MOIS %d 2025", m),
+			TraitementBrut:          2000,
+			IsrFixe:                 450,
+			BrutTotal:               2450,
+			NetAvantImpot:           2000,
+			NetRecurrentSymetrique:  2000,
+			SimulatedBrutBaseTE:     2100,
+			SimulatedIndemnitaireTE: 1100,
+			SimulatedNetTE:          2600,
+		})
+	}
+	if rep := CalculerJourDepassement(items); rep == nil || rep.AnneeCivile == nil {
+		t.Errorf("CalculerJourDepassement wrapper a retourné nil")
+	}
+}
+
+func TestLot4_ImportLoadPDFsEtUpdateIPC(t *testing.T) {
+	tmpDir := t.TempDir()
+	dlDir := filepath.Join(tmpDir, "downloads")
+	pdfDir := filepath.Join(tmpDir, "fichiers_sources")
+	if err := os.MkdirAll(dlDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(pdfDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. getCandidateDownloadDirs et importPDFs
+	cfg := defaultAppConfig()
+	cfg.DownloadsDir = dlDir
+	dirs := getCandidateDownloadDirs(cfg)
+	foundDl := false
+	for _, d := range dirs {
+		if d == filepath.Clean(dlDir) {
+			foundDl = true
+		}
+	}
+	if !foundDl {
+		t.Errorf("getCandidateDownloadDirs n'a pas retourné %s", dlDir)
+	}
+
+	samplePDF := filepath.Join(dlDir, "BP_202604_ENSAP.pdf")
+	if err := os.WriteFile(samplePDF, []byte("pdf-dummy"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	imported := importPDFs(pdfDir, cfg)
+	if imported != 1 {
+		t.Errorf("importPDFs attendu 1 fichier importé, obtenu %d", imported)
+	}
+	destPDF := filepath.Join(pdfDir, "2026_04_BP_avril.pdf")
+	info, err := os.Stat(destPDF)
+	if err != nil {
+		t.Fatalf("Fichier normalisé attendu %s introuvable: %v", destPDF, err)
+	}
+
+	// 2. loadAllPDFs avec cache pré-rempli
+	origCache := globalCache
+	globalCache = &AppCache{
+		Files: map[string]PDFCacheEntry{
+			"2026_04_BP_avril.pdf": {
+				Size:    info.Size(),
+				ModTime: info.ModTime(),
+				Text:    "101000 TRAITEMENT 2 050,00\n202468 ISR FIXE 456,67\n011100 NET AVANT 2 010,00\n011300 NET SOCIAL 1 990,00\n558000 PAS 90,00\nNET À PAYER 1 920,00\n",
+			},
+		},
+		InseeIPC: map[string]float64{"2026-11": 103.55},
+	}
+	defer func() { globalCache = origCache }()
+
+	loaded := loadAllPDFs(pdfDir, cfg)
+	if len(loaded) != 1 || loaded[0].Date != "2026-04" {
+		t.Fatalf("loadAllPDFs attendu 1 bulletin 2026-04, obtenu %d", len(loaded))
+	}
+
+	// 3. updateIPC en mode succès mock puis mode repli cache
+	origBase := inseeBaseURL
+	defer func() { inseeBaseURL = origBase }()
+	srvOK := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<Series><Obs TIME_PERIOD="2026-12" OBS_VALUE="103.90"/></Series>`))
+	}))
+	defer srvOK.Close()
+	inseeBaseURL = srvOK.URL + "/"
+	cacheTest := &AppCache{Files: map[string]PDFCacheEntry{}, InseeIPC: map[string]float64{}}
+	updateIPC(cacheTest)
+	if math.Abs(ipcData["2026-12"]-103.90) > 0.001 || math.Abs(cacheTest.InseeIPC["2026-12"]-103.90) > 0.001 {
+		t.Errorf("updateIPC mock 200 n'a pas mis à jour ipcData/cache")
+	}
+
+	srvFail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "err", http.StatusInternalServerError)
+	}))
+	defer srvFail.Close()
+	inseeBaseURL = srvFail.URL + "/"
+	cacheFallback := &AppCache{Files: map[string]PDFCacheEntry{}, InseeIPC: map[string]float64{"2026-11": 103.77}}
+	updateIPC(cacheFallback)
+	if math.Abs(ipcData["2026-11"]-103.77) > 0.001 {
+		t.Errorf("updateIPC repli cache n'a pas restauré 2026-11")
+	}
+
+	// 4. Endpoint POST /api/reload avec synchronisation data.json et jour_depassement
+	origPdfDir := activePdfDir
+	activePdfDir = pdfDir
+	outputDirOverride = tmpDir
+	defer func() {
+		activePdfDir = origPdfDir
+		outputDirOverride = ""
+	}()
+	mux := setupRouter()
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	reqRel, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/reload", nil)
+	reqRel.Header.Set("X-QSE-Token", ensureCSRFToken())
+	respRel, err := http.DefaultClient.Do(reqRel)
+	if err != nil {
+		t.Fatalf("POST /api/reload erreur: %v", err)
+	}
+	defer respRel.Body.Close()
+	if respRel.StatusCode != http.StatusOK {
+		t.Errorf("POST /api/reload attendu 200, obtenu %d", respRel.StatusCode)
+	}
+	if _, err := os.Stat(filepath.Join(tmpDir, "data.json")); err != nil {
+		t.Errorf("POST /api/reload aurait dû synchroniser data.json: %v", err)
 	}
 }
 

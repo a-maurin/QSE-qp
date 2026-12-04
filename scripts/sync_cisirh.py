@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Maurin Aguirre
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# Section 7b Additional Requirement:
+# Preservation of Author Attribution and Legal Notices:
 # QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
 """Synchronisation du référentiel indiciaire QSE-qp depuis le Noyau RH FPE (CISIRH).
 

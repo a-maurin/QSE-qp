@@ -86,7 +86,7 @@ Une fois l'installation effectuée, la mise à jour prend quelques secondes :
 
 - **La fenêtre noire se ferme tout de suite ou un message d'erreur apparaît :** vérifiez que vous avez bien **extrait** le dossier (Étape 2) et que vous ne lancez pas le fichier depuis l'archive `.zip`.
 - **Aucun bulletin n'est détecté :** vérifiez que vos fichiers sont bien au format PDF, qu'ils proviennent d'ENSAP sans avoir été renommés, et qu'ils se trouvent dans **Téléchargements** ou dans **`fichiers_sources`**.
-- **Vous n'avez pas de connexion internet :** le logiciel fonctionne quand même. Vos salaires bruts et nets s'afficheront normalement, seule la mise à jour des derniers indices d'inflation INSEE sera mise en pause.
+- **Vous n'avez pas de connexion internet :** le logiciel fonctionne intégralement hors ligne (Chart.js et Marked.js sont embarqués localement, sans appel Google Fonts). Vos salaires, graphiques et l'aide intégrée s'affichent normalement ; seule l'actualisation en ligne des derniers indices d'inflation INSEE est mise en pause (le cache et la table embarquée prennent le relais).
 
 ---
 
@@ -131,9 +131,15 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 ## Paramétrage et diagnostic
 
-- Fichier de configuration : le fichier `vGO/config.txt` permet de redéfinir le chemin d'accès au répertoire contenant les bulletins de paie et de modifier le port d'écoute du serveur local.
-- Disponibilité réseau : l'actualisation de l'indice des prix nécessite un accès à internet. En cas d'indisponibilité du réseau, les salaires bruts et nets restent calculés et affichés sans mise à jour du coefficient d'inflation.
-- Journal d'exécution : les étapes d'analyse des fichiers PDF et les anomalies éventuelles sont enregistrées dans le fichier `vGO/qse-qp_debug.log`.
+- Fichier de configuration : le fichier `vGO/config.txt` permet de personnaliser le profil agent, le comparateur titulaire, les primes additionnelles (`PRIME=`) et le dossier source de téléchargement (`DOWNLOADS_DIR=`). Les bulletins consolidés sont stockés dans `fichiers_sources/` et le serveur local écoute automatiquement sur un port éphémère libre de `127.0.0.1` (jamais exposé sur le réseau).
+- Disponibilité réseau : l'actualisation de l'indice des prix depuis l'INSEE nécessite un accès à internet. En cas d'indisponibilité du réseau, le tableau de bord reste 100 % fonctionnel grâce aux bibliothèques embarquées et au cache IPC local.
+- Journal d'exécution : les étapes d'analyse des fichiers PDF et les anomalies éventuelles sont enregistrées dans le fichier `vGO/qse-qp_debug.log` (sans montants de salaire ni chemins nominatifs).
+
+### Limites connues
+
+- L'indemnité de résidence (zones 1 et 2) n'est pas modélisée dans le comparateur titulaire.
+- Les primes ou indemnités spécifiques absentes des rubriques ENSAP reconnues par défaut doivent être déclarées dans `vGO/config.txt` via des directives `PRIME=code;libellé;taux_net;exceptionnelle`.
+- Le cadrage de réforme QSE `2026-11` repose sur les montants OFB publiés ; pour les agents PNx/Conservatoire, le millésime `2026-07` reste sélectionnable.
 
 ## Développement et architecture technique
 
@@ -141,6 +147,7 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 - Go version 1.22.2 ou supérieure.
 - Sous Linux : paquet `poppler-utils`.
+- Pour compiler l'exécutable Windows (`QSE-qp.exe`) depuis les sources : placer préalablement les binaires Poppler Windows (`poppler-24.02.0`) dans `vGO/utils/` (dossier ignoré par Git et embarqué via `//go:embed utils/*`).
 
 ### Organisation du code source dans le répertoire vGO
 
@@ -165,7 +172,7 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 - Empaquetage universel de distribution :
   - Sous Windows : exécuter `create_pack.bat`.
   - Sous Linux : exécuter `./create_pack.sh`.
-  Ces scripts compilent les deux exécutables Windows et Linux sans symboles de débogage (`-ldflags "-s -w"`), assemblent les ressources (`template.html`, `grille_te.csv`, `data/*.json`, scripts de lancement) et génèrent l'archive autonome `QSE-qp_pack.zip`.
+  Ces scripts compilent les deux exécutables Windows et Linux sans symboles de débogage (`-ldflags "-s -w"`), assemblent les ressources (`LICENSE`, `THIRD_PARTY_NOTICES.txt`, `grille_te.csv`, `data/*.json`, scripts de lancement) et génèrent l'archive autonome `QSE-qp_pack.zip`.
 - Maintenance des grilles indiciaires (réservé aux développeurs, non inclus dans le pack) : le script `scripts/sync_cisirh.py` permet de resynchroniser à la demande `vGO/data/grilles_indiciaires.json` depuis l'open data CISIRH publié sur `data.gouv.fr` (`python3 scripts/sync_cisirh.py --dry-run` pour contrôler les écarts sans écrire).
 
 ## Licence et mentions légales

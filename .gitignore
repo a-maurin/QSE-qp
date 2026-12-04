@@ -33,3 +33,5 @@ vGO/QSE-qp.exe
 vGO/utils/
 
 .fuse_hidden*
+__pycache__/
+*.pyc

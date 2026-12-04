@@ -1,0 +1,24 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+QSE-qp — Auteur : Aguirre MAURIN — licence GNU gpl v3
+
+Ce logiciel embarque ou redistribue les composants tiers libres suivants, tous compatibles avec la licence GNU GPL v3 :
+
+1. Poppler (pdftotext.exe et bibliothèques associées, binaire Windows embarqué dans QSE-qp.exe)
+   - Version embarquée : 24.02.0
+   - Licence : GNU General Public License v2 ou v3 (GPL-2.0-or-later / GPL-3.0-or-later)
+   - Données associées (poppler-data) : GNU GPL v2/v3 et licence Adobe pour les fichiers cMap
+   - Code source correspondant : https://poppler.freedesktop.org/ (archive poppler-24.02.0.tar.xz) et https://github.com/oschwartz10612/poppler-windows/releases/tag/v24.02.0-0
+
+2. Chart.js (embarqué localement dans vGO/assets/chart.umd.min.js)
+   - Version embarquée : 4.4.7
+   - Licence : MIT License
+   - Copyright : Copyright (c) 2014-2024 Chart.js Contributors
+   - Code source : https://github.com/chartjs/Chart.js/tree/v4.4.7
+
+3. Marked (embarqué localement dans vGO/assets/marked.min.js)
+   - Version embarquée : 15.0.7
+   - Licence : MIT License
+   - Copyright : Copyright (c) 2011-2025, Christopher Jeffrey
+   - Code source : https://github.com/markedjs/marked/tree/v15.0.7
+
+Le texte intégral de la GNU GPL v3 et de la clause additionnelle §7b applicable à QSE-qp est fourni dans le fichier LICENSE joint à cette distribution.
