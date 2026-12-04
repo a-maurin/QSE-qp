@@ -95,6 +95,7 @@ func defaultAppConfig() AppConfig {
 		ModeComparaison:       "INM",
 		EchelonCible:          1,
 		Quotite:               100.0,
+		QuotiteAuto:           true,
 		ReformeMillesime:      "2026-11",
 		TeGradeCible:          "B1",
 		TeGroupeCible:         3,
@@ -106,6 +107,7 @@ func defaultAppConfig() AppConfig {
 		TeCiaAnnuel:           200.0,
 		ExclureSft:            true,
 		AjusterAcompte:        true,
+		NeutraliserMutuelle:   true,
 		ReformeHausseSocle:    1445.0,
 		ReformeHausseVariable: 275.0,
 		ReformePrimeRisque:    false,
@@ -255,6 +257,7 @@ func saveConfig(config AppConfig) error {
 	sb.WriteString(fmt.Sprintf("MODE_COMPARAISON=%s\n", config.ModeComparaison))
 	sb.WriteString(fmt.Sprintf("ECHELON_CIBLE=%d\n", config.EchelonCible))
 	sb.WriteString(fmt.Sprintf("QUOTITE=%.2f\n", config.Quotite))
+	sb.WriteString(fmt.Sprintf("QUOTITE_AUTO=%t\n", config.QuotiteAuto))
 	sb.WriteString(fmt.Sprintf("REFORME_MILLESIME=%s\n", config.ReformeMillesime))
 	sb.WriteString(fmt.Sprintf("TE_GRADE_CIBLE=%s\n", config.TeGradeCible))
 	sb.WriteString(fmt.Sprintf("TE_GROUPE_CIBLE=%d\n", config.TeGroupeCible))
@@ -266,6 +269,7 @@ func saveConfig(config AppConfig) error {
 	sb.WriteString(fmt.Sprintf("TE_TAUX_NET=%.4f\n", config.TeTauxNet))
 	sb.WriteString(fmt.Sprintf("EXCLURE_SFT=%t\n", config.ExclureSft))
 	sb.WriteString(fmt.Sprintf("AJUSTER_ACOMPTE=%t\n", config.AjusterAcompte))
+	sb.WriteString(fmt.Sprintf("NEUTRALISER_MUTUELLE=%t\n", config.NeutraliserMutuelle))
 	sb.WriteString(fmt.Sprintf("REFORME_HAUSSE_SOCLE=%.2f\n", config.ReformeHausseSocle))
 	sb.WriteString(fmt.Sprintf("REFORME_HAUSSE_VARIABLE=%.2f\n", config.ReformeHausseVariable))
 	sb.WriteString(fmt.Sprintf("REFORME_PRIME_RISQUE=%t\n", config.ReformePrimeRisque))
@@ -391,6 +395,10 @@ func readConfig() AppConfig {
 			if q, err := strconv.ParseFloat(val, 64); err == nil && q > 0 && q <= 100 {
 				config.Quotite = q
 			}
+		case "QUOTITE_AUTO":
+			if b, err := strconv.ParseBool(val); err == nil {
+				config.QuotiteAuto = b
+			}
 		case "REFORME_MILLESIME":
 			if val == "2026-07" || val == "2026-11" || val == "2026_11" {
 				config.ReformeMillesime = strings.ReplaceAll(val, "_", "-")
@@ -458,6 +466,10 @@ func readConfig() AppConfig {
 		case "AJUSTER_ACOMPTE":
 			if b, err := strconv.ParseBool(val); err == nil {
 				config.AjusterAcompte = b
+			}
+		case "NEUTRALISER_MUTUELLE":
+			if b, err := strconv.ParseBool(val); err == nil {
+				config.NeutraliserMutuelle = b
 			}
 		case "REFORME_HAUSSE_SOCLE":
 			if f, err := strconv.ParseFloat(val, 64); err == nil {

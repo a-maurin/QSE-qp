@@ -1870,6 +1870,7 @@
             MODE_COMPARAISON: "{{MODE_COMPARAISON}}" || "INM",
             ECHELON_CIBLE: parseInt("{{ECHELON_CIBLE}}") || 1,
             QUOTITE: parseNumOr("{{QUOTITE}}", 100.0),
+            QUOTITE_AUTO: "{{QUOTITE_AUTO}}" === "true",
             REFORME_MILLESIME: "{{REFORME_MILLESIME}}" || "2026-11",
             GRILLE_NON_VERIFIEE: "{{GRILLE_NON_VERIFIEE}}" === "true",
             TE_GRADE_CIBLE: "{{TE_GRADE_CIBLE}}",
@@ -1881,6 +1882,7 @@
             TE_TAUX_NET: parseNumOr("{{TE_TAUX_NET}}", 0.8144),
             TE_CIA_ANNUEL: parseNumOr("{{TE_CIA_ANNUEL}}", 200.0),
             EXCLURE_SFT: "{{EXCLURE_SFT}}" === "true",
+            NEUTRALISER_MUTUELLE: "{{NEUTRALISER_MUTUELLE}}" === "true",
             REFORME_HAUSSE_SOCLE: parseNumOr("{{REFORME_HAUSSE_SOCLE}}", 1445.0),
             REFORME_HAUSSE_VARIABLE: parseNumOr("{{REFORME_HAUSSE_VARIABLE}}", 275.0),
             REFORME_PRIME_RISQUE: "{{REFORME_PRIME_RISQUE}}" === "true",
@@ -1890,6 +1892,7 @@
             SIM_ISR: "{{SIM_ISR}}",
             SIM_TAUX_PAS: "{{SIM_TAUX_PAS}}"
         };
+        const INITIAL_NEUTRALISER_MUTUELLE = CONFIG.NEUTRALISER_MUTUELLE;
 
         // Référentiels injectés depuis Go (source unique de vérité)
         const QSE_REFERENTIEL = {{QSE_REFERENTIEL_JSON}} || { categories: {} };
@@ -2660,13 +2663,14 @@
 
         function calculerNetQSE_JS(tib, primes, sft, customRates, quotite, annee) {
             const rates = customRates || getBaremeSocial_JS(annee || 2026);
-            const q = parseFloat(quotite !== undefined ? quotite : (CONFIG.QUOTITE || 100.0));
-            const pmssProrata = (q > 0 && q < 100.0) ? rates.pmss * (q / 100.0) : rates.pmss;
+            void quotite;
+            // Constat empirique ENSAP (QSE_A_TP50) : PMSS plein quel que soit le temps partiel.
+            const pmss = rates.pmss;
             const brutHorsSft = tib + primes;
             const brutGlobal = brutHorsSft + sft;
             const assietteCSG = brutGlobal * rates.abattement;
-            const partPlafonnee = Math.min(brutHorsSft, pmssProrata);
-            const partTrancheB = Math.max(0, brutHorsSft - pmssProrata);
+            const partPlafonnee = Math.min(brutHorsSft, pmss);
+            const partTrancheB = Math.max(0, brutHorsSft - pmss);
 
             const csgD = assietteCSG * rates.csgD;
             const csgND = assietteCSG * rates.csgND;
@@ -2684,6 +2688,28 @@
             };
         }
 
+        function resolveQuotiteMois_JS(d, quotiteAuto, quotiteManuelle) {
+            if (quotiteAuto && d && d.quotite_detectee > 0 && d.quotite_detectee <= 100.0) {
+                return d.quotite_detectee;
+            }
+            const q = parseFloat(quotiteManuelle);
+            if (Number.isFinite(q) && q > 0 && q <= 100.0) {
+                return q;
+            }
+            return 100.0;
+        }
+
+        function getSelectedQuotiteForPreview_JS() {
+            const raw = document.getElementById('cfg-quotite')?.value;
+            if (raw === 'AUTO') {
+                const last = (typeof rawData !== 'undefined' && rawData && rawData.length > 0) ? rawData[rawData.length - 1] : null;
+                if (last && last.quotite_appliquee > 0) return last.quotite_appliquee;
+                if (last && last.quotite_detectee > 0) return last.quotite_detectee;
+                return CONFIG.QUOTITE || 100.0;
+            }
+            return parseNumOr(raw, CONFIG.QUOTITE || 100.0);
+        }
+
         function recalculateAll_JS() {
             if (!originalRawData || originalRawData.length === 0) return;
 
@@ -2693,7 +2719,11 @@
             const millesime = document.getElementById('cfg-reforme-millesime')?.value || CONFIG.REFORME_MILLESIME || '2026-11';
             const risque = document.getElementById('cfg-reforme-risque')?.checked ?? !!CONFIG.REFORME_PRIME_RISQUE;
             const mod = parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0;
-            const quotite = parseFloat(document.getElementById('cfg-quotite')?.value) || CONFIG.QUOTITE || 100.0;
+            const rawQuotiteSel = document.getElementById('cfg-quotite')?.value;
+            const quotiteAuto = rawQuotiteSel ? (rawQuotiteSel === 'AUTO') : !!CONFIG.QUOTITE_AUTO;
+            const quotite = (rawQuotiteSel && rawQuotiteSel !== 'AUTO') ? (parseFloat(rawQuotiteSel) || CONFIG.QUOTITE || 100.0) : (CONFIG.QUOTITE || 100.0);
+            const chkMutuelle = document.getElementById('cfg-neutraliser-mutuelle');
+            const neutraliserMutuelle = chkMutuelle ? chkMutuelle.checked : !!CONFIG.NEUTRALISER_MUTUELLE;
 
             const corps = document.getElementById('cfg-corps-cible')?.value || CONFIG.CORPS_CIBLE || 'TE';
             const grade = document.getElementById('cfg-grade-cible')?.value || CONFIG.GRADE_CIBLE || 'B1';
@@ -2720,6 +2750,8 @@
             CONFIG.REFORME_PRIME_RISQUE = risque;
             CONFIG.REFORME_MODULATION = mod;
             CONFIG.QUOTITE = quotite;
+            CONFIG.QUOTITE_AUTO = quotiteAuto;
+            CONFIG.NEUTRALISER_MUTUELLE = neutraliserMutuelle;
             CONFIG.CORPS_CIBLE = corps;
             CONFIG.GRADE_CIBLE = grade;
             CONFIG.GROUPE_CIBLE = groupe;
@@ -2734,8 +2766,6 @@
             CONFIG.TE_CIA_NIVEAU_PERF = ciaPerf;
             CONFIG.TE_CIA_ANNUEL = ciaCustom;
 
-            const tauxRem = tauxRemunerationQuotite_JS(quotite);
-
             for (let i = 0; i < originalRawData.length; i++) {
                 rawData[i] = Object.assign({}, originalRawData[i]);
             }
@@ -2743,16 +2773,32 @@
             let grilleNonVerifiee = false;
             for (let i = 0; i < rawData.length; i++) {
                 const d = rawData[i];
+                const qMois = resolveQuotiteMois_JS(d, quotiteAuto, quotite);
+                d.quotite_appliquee = qMois;
+                const tauxRemMois = tauxRemunerationQuotite_JS(qMois);
+                const cfgMois = Object.assign({}, CONFIG, { QUOTITE: qMois });
                 const ptIndice = advPointIndice || d.point_indice || 4.92278;
+
+                if (d.impact_net_psc_alan) {
+                    const deltaMut = ((neutraliserMutuelle ? 1 : 0) - (INITIAL_NEUTRALISER_MUTUELLE ? 1 : 0)) * d.impact_net_psc_alan;
+                    if (deltaMut !== 0) {
+                        const baseRecSym = (d.net_recurrent_symetrique && d.net_recurrent_symetrique > 0) ? d.net_recurrent_symetrique : (d.net_recurrent || d.net_avant_impot || 0);
+                        d.net_recurrent_symetrique = Math.round((baseRecSym + deltaMut) * 100) / 100;
+                        d.net_recurrent = d.net_recurrent_symetrique;
+                        const baseFixe = d.net_fixe_mensuel !== undefined ? d.net_fixe_mensuel : baseRecSym;
+                        d.net_fixe_mensuel = Math.max(0, Math.round((baseFixe + deltaMut) * 100) / 100);
+                    }
+                }
+
                 if ((d.traitement_brut > 0 && ptIndice > 0) || modeComp === 'ECHELON') {
-                    const inmAgent = (d.traitement_brut > 0 && ptIndice > 0 && tauxRem > 0)
-                        ? Math.round(d.traitement_brut / (ptIndice * tauxRem))
+                    const inmAgent = (d.traitement_brut > 0 && ptIndice > 0 && tauxRemMois > 0)
+                        ? Math.round(d.traitement_brut / (ptIndice * tauxRemMois))
                         : 0;
-                    const profil = resoudreProfilTitulaire_JS(CONFIG, inmAgent, ptIndice);
+                    const profil = resoudreProfilTitulaire_JS(cfgMois, inmAgent, ptIndice);
                     let tibTE = d.traitement_brut;
                     let baseIfseTE = 0;
                     let complTE = 0;
-                    let ciaMensuel = calculerCiaProfil_JS(CONFIG) / 12.0;
+                    let ciaMensuel = calculerCiaProfil_JS(cfgMois) / 12.0;
                     if (profil) {
                         tibTE = profil.tib;
                         baseIfseTE = profil.ifseBase;
@@ -2792,24 +2838,29 @@
                 targetIndices.forEach(idx => {
                     const d = rawData[idx];
                     const ptIndice = advPointIndice || d.point_indice || 4.92278;
+                    const qMois = d.quotite_appliquee || resolveQuotiteMois_JS(d, quotiteAuto, quotite);
+                    const tauxRemMois = tauxRemunerationQuotite_JS(qMois);
+                    const cfgMois = Object.assign({}, CONFIG, { QUOTITE: qMois });
                     const oldTIB = d.traitement_brut;
                     const fraisExo = d.frais_exoneres || 0;
-                    const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo;
+                    const indCompCsg = d.ind_comp_csg || 0;
+                    const pscOptions = d.participation_psc_options || 0;
+                    const oldPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo + indCompCsg;
                     const oldSFT = d.sft || 0;
 
-                    if (advPointIndice !== null && d.point_indice > 0 && tauxRem > 0) {
-                        const inm = Math.round(d.traitement_brut / (d.point_indice * tauxRem));
-                        d.traitement_brut = Math.round(inm * advPointIndice * tauxRem * 100) / 100;
+                    if (advPointIndice !== null && d.point_indice > 0 && tauxRemMois > 0) {
+                        const inm = Math.round(d.traitement_brut / (d.point_indice * tauxRemMois));
+                        d.traitement_brut = Math.round(inm * advPointIndice * tauxRemMois * 100) / 100;
                     }
 
-                    const newTotalPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo;
-                    d.brut_total = Math.round((d.traitement_brut + d.sft + newTotalPrimes + fraisExo) * 100) / 100;
+                    const newTotalPrimes = (d.isr_fixe || 0) + (d.isr_resultats || 0) + (d.primes || 0) - fraisExo + indCompCsg;
+                    d.brut_total = Math.round((d.traitement_brut + d.sft + newTotalPrimes + pscOptions + fraisExo) * 100) / 100;
 
                     const anneeMois = parseInt((d.date || '2026').slice(0, 4)) || 2026;
                     const baseRates = getBaremeSocial_JS(anneeMois);
                     const customRates = advPmss !== null ? Object.assign({}, baseRates, { pmss: advPmss }) : baseRates;
-                    const oldResQSE = calculerNetQSE_JS(oldTIB, oldPrimes, oldSFT, baseRates, quotite);
-                    const newResQSE = calculerNetQSE_JS(d.traitement_brut, newTotalPrimes, d.sft, customRates, quotite);
+                    const oldResQSE = calculerNetQSE_JS(oldTIB, oldPrimes, oldSFT, baseRates, qMois);
+                    const newResQSE = calculerNetQSE_JS(d.traitement_brut, newTotalPrimes, d.sft, customRates, qMois);
                     const deltaNet = newResQSE.netAPayer - oldResQSE.netAPayer;
 
                     const oldNetAvant = (d.net_avant_impot && d.net_avant_impot > 0) ? d.net_avant_impot : (d.net_paye || 0);
@@ -2828,10 +2879,10 @@
                     d.net_recurrent = d.net_recurrent_symetrique;
                     d.net_fixe_mensuel = Math.round(((d.net_fixe_mensuel || baseRec) + deltaNet) * 100) / 100;
 
-                    const inmSim = (d.traitement_brut > 0 && ptIndice > 0 && tauxRem > 0)
-                        ? Math.round(d.traitement_brut / (ptIndice * tauxRem))
+                    const inmSim = (d.traitement_brut > 0 && ptIndice > 0 && tauxRemMois > 0)
+                        ? Math.round(d.traitement_brut / (ptIndice * tauxRemMois))
                         : 0;
-                    const pSim = resoudreProfilTitulaire_JS(CONFIG, inmSim, ptIndice);
+                    const pSim = resoudreProfilTitulaire_JS(cfgMois, inmSim, ptIndice);
                     if (pSim) {
                         const primesSimTEFixe = pSim.ifseBase + pSim.complement;
                         const primesSimTE = primesSimTEFixe + pSim.ciaMensuel;
@@ -3183,13 +3234,17 @@
                 const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${escapeHTML(d.note_alerte)}</span>` : '';
                 const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${escapeHTML(d.note_correction)}</span>` : '';
                 const maskedBadge = isExcluded ? `<span style="font-size:0.72rem; color:var(--text-secondary); background:rgba(156,163,175,0.2); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:6px;" title="Ce mois est masqué des graphiques et des indicateurs clés">🚫 Masqué</span>` : '';
+                const quotiteBadge = (d.quotite_appliquee > 0 && d.quotite_appliquee < 100) ? `<span style="font-size:0.72rem; color:#0284c7; background:rgba(2,132,199,0.12); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:5px;" title="Quotité appliquée sur ce bulletin">${d.quotite_appliquee} %</span>` : '';
+                const hasMutuelle = ((d.mutuelle_salariale || 0) > 0 || (d.mutuelle_employeur || 0) > 0 || (d.impact_net_psc_alan || 0) !== 0);
+                const mutuelleTitle = escapeHTML(`Mutuelle PSC/ALAN — Salariale: ${(d.mutuelle_salariale || 0).toFixed(2)} € | Employeur: ${(d.mutuelle_employeur || 0).toFixed(2)} € | Options PSC: ${(d.participation_psc_options || 0).toFixed(2)} € | Impact net: ${(d.impact_net_psc_alan || 0).toFixed(2)} €`);
+                const mutuelleBadge = hasMutuelle ? `<br><span style="font-size:0.72rem; color:#0f766e; background:rgba(15,118,110,0.12); padding:1px 5px; border-radius:4px; font-weight:normal;" title="${mutuelleTitle}">🏥 Mutuelle PSC / ALAN (-${(d.impact_net_psc_alan || 0).toFixed(2)} € net)</span>` : '';
 
                 tr.innerHTML = `
-                <td class="bold">${escapeHTML(d.month_year)} ${maskedBadge}</td>
+                <td class="bold">${escapeHTML(d.month_year)} ${quotiteBadge} ${maskedBadge}</td>
                 <td>${d.traitement_brut > 0 ? d.traitement_brut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.net_social ? d.net_social.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.impot_source > 0 ? d.impot_source.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
-                <td class="bold">${getSalary(d).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}${corrBadge}</td>
+                <td class="bold">${getSalary(d).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}${mutuelleBadge}${corrBadge}</td>
                 <td>${d.simulated_brut_base_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>
                 <td title="${teDetailsTitle}">${d.simulated_indemnitaire_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} <span style="font-size:0.75rem; color:var(--text-secondary); cursor:help;">ℹ️</span>${alerteBadge}</td>
                 <td>${d.smic_net.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>
@@ -4026,7 +4081,8 @@
 
                     <div style="margin-top: 0.8rem;">
                         <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Quotité de temps de travail</label>
-                        <select id="cfg-quotite" onchange="updateCiaPreviewUI(); onSimulationInput();" class="modal-control">
+                        <select id="cfg-quotite" onchange="updateCiaPreviewUI(); updateReformePreviewUI(); onSimulationInput();" class="modal-control">
+                            <option value="AUTO">Auto (détectée par bulletin)</option>
                             <option value="100">100 % (temps plein)</option>
                             <option value="90">90 % (rémunéré 32/35e)</option>
                             <option value="80">80 % (rémunéré 6/7e)</option>
@@ -4034,6 +4090,12 @@
                             <option value="60">60 %</option>
                             <option value="50">50 %</option>
                         </select>
+                    </div>
+                    <div style="margin-top: 0.7rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.83rem; color: var(--text-secondary); cursor: pointer;" title="Réintègre l'impact net de la mutuelle obligatoire PSC/ALAN (part salariale + CSG/CRDS sur part employeur et options − participation options) dans les indicateurs comparatifs QSE vs Titulaire, sans modifier le Net avant impôt ni le Net payé du bulletin.">
+                            <input type="checkbox" id="cfg-neutraliser-mutuelle" onchange="onSimulationInput();">
+                            <span>Neutraliser la mutuelle obligatoire PSC/ALAN dans le comparatif</span>
+                        </label>
                     </div>
                 </div>
 
@@ -4461,7 +4523,7 @@
                 TE_CIA_MODE: 'BAREME',
                 TE_CIA_NIVEAU_POSTE: document.getElementById('cfg-te-cia-poste')?.value || 'D',
                 TE_CIA_NIVEAU_PERF: parseInt(document.getElementById('cfg-te-cia-perf')?.value) || 3,
-                QUOTITE: parseFloat(document.getElementById('cfg-quotite')?.value) || 100.0
+                QUOTITE: getSelectedQuotiteForPreview_JS()
             };
             const montant = calculerCiaProfil_JS(tmpCfg);
             el.textContent = `CIA annuel estimé : ${montant.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €/an brut (${(montant / 12).toFixed(2)} €/mois)`;
@@ -4483,7 +4545,7 @@
                 REFORME_MODULATION: parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0
             };
             const refRaw = calculerReformeHausses_JS(tmpCfg);
-            const quotiteCourante = parseNumOr(document.getElementById('cfg-quotite')?.value, CONFIG.QUOTITE || 100.0);
+            const quotiteCourante = getSelectedQuotiteForPreview_JS();
             const ref = proratiserHaussesReforme_JS(refRaw, quotiteCourante);
             if (risqueNoteEl) {
                 if (ref.primeRisqueActuelle > 0 && ref.gainRisquePotentiel === 0) {
@@ -4546,15 +4608,21 @@
                 if (chkRisque) chkRisque.checked = !!CONFIG.REFORME_PRIME_RISQUE;
                 if (inpMod) inpMod.value = CONFIG.REFORME_MODULATION || 0;
                 if (selQuotite) {
-                    const qVal = String(Math.round(CONFIG.QUOTITE || 100));
-                    if (!Array.from(selQuotite.options).some(o => o.value === qVal)) {
-                        const opt = document.createElement('option');
-                        opt.value = qVal;
-                        opt.textContent = `${qVal} % (personnalisé)`;
-                        selQuotite.appendChild(opt);
+                    if (CONFIG.QUOTITE_AUTO) {
+                        selQuotite.value = 'AUTO';
+                    } else {
+                        const qVal = String(Math.round(CONFIG.QUOTITE || 100));
+                        if (!Array.from(selQuotite.options).some(o => o.value === qVal)) {
+                            const opt = document.createElement('option');
+                            opt.value = qVal;
+                            opt.textContent = `${qVal} % (personnalisé)`;
+                            selQuotite.appendChild(opt);
+                        }
+                        selQuotite.value = qVal;
                     }
-                    selQuotite.value = qVal;
                 }
+                const chkMutuelle = document.getElementById('cfg-neutraliser-mutuelle');
+                if (chkMutuelle) chkMutuelle.checked = !!CONFIG.NEUTRALISER_MUTUELLE;
                 if (selService && CONFIG.TYPE_SERVICE) selService.value = CONFIG.TYPE_SERVICE;
                 if (selModeComp && CONFIG.MODE_COMPARAISON) selModeComp.value = CONFIG.MODE_COMPARAISON;
 
@@ -4627,7 +4695,10 @@
             const millesimeVal = document.getElementById('cfg-reforme-millesime')?.value || '2026-11';
             const risqueVal = document.getElementById('cfg-reforme-risque')?.checked || false;
             const modVal = parseFloat(document.getElementById('cfg-reforme-mod')?.value) || 0.0;
-            const quotiteVal = parseFloat(document.getElementById('cfg-quotite')?.value) || 100.0;
+            const rawQuotiteSel = document.getElementById('cfg-quotite')?.value;
+            const quotiteAutoVal = rawQuotiteSel === 'AUTO';
+            const quotiteVal = (!quotiteAutoVal && rawQuotiteSel) ? (parseFloat(rawQuotiteSel) || 100.0) : (CONFIG.QUOTITE || 100.0);
+            const neutraliserMutuelleVal = document.getElementById('cfg-neutraliser-mutuelle')?.checked ?? true;
 
             const corpsVal = document.getElementById('cfg-corps-cible')?.value || 'TE';
             const gradeVal = document.getElementById('cfg-grade-cible')?.value || 'B1';
@@ -4659,6 +4730,8 @@
                 reforme_hausse_socle: ref.socle,
                 reforme_hausse_var: ref.variable,
                 quotite: quotiteVal,
+                quotite_auto: quotiteAutoVal,
+                neutraliser_mutuelle: neutraliserMutuelleVal,
                 corps_cible: corpsVal,
                 grade_cible: gradeVal,
                 groupe_cible: groupeVal,

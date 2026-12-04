@@ -218,21 +218,25 @@ func buildProjections(baseQSE, baseTE float64, year int, workingDays []time.Time
 	return out
 }
 
-func computePeriode(titre, sousTitre string, items []*DashboardData, calYear int, wdPeriode int, scenarios []reformeScenario, exclureSft bool) *DepassementPeriode {
+func computePeriode(titre, sousTitre string, items []*DashboardData, calYear int, wdPeriode int, scenarios []reformeScenario, exclureSft bool, neutraliserMutuelle bool) *DepassementPeriode {
 	if len(items) == 0 {
 		return nil
 	}
 	var qseBrut, qseNetReel, qseNetRec, teBrut, teNet float64
 	for _, d := range items {
+		mutuelleAdj := 0.0
+		if neutraliserMutuelle {
+			mutuelleAdj = d.ImpactNetPscAlan
+		}
 		if exclureSft {
 			bareme := GetBaremeSocial(extractYear(d.Date))
 			sftNet := d.Sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 			qseBrut += d.BrutTotal - d.Sft
-			qseNetReel += d.NetAvantImpot - sftNet
+			qseNetReel += d.NetAvantImpot + mutuelleAdj - sftNet
 			teBrut += d.SimulatedBrutBaseTE + d.SimulatedIndemnitaireTE
 		} else {
 			qseBrut += d.BrutTotal
-			qseNetReel += d.NetAvantImpot
+			qseNetReel += d.NetAvantImpot + mutuelleAdj
 			teBrut += d.SimulatedBrutBaseTE + d.SimulatedIndemnitaireTE + d.Sft
 		}
 		if d.NetRecurrentSymetrique > 0 {
@@ -281,20 +285,24 @@ func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfi
 	})
 
 	last := sorted[len(sorted)-1]
+	quotiteRef := ResolveQuotiteMois(last.QuotiteDetectee, config)
+	if last.QuotiteAppliquee > 0 && config.QuotiteAuto {
+		quotiteRef = last.QuotiteAppliquee
+	}
 	var scenarios []reformeScenario
 	var gainNetBase, gainNetRisque float64
 
 	if config.StatutAgent == "QSE" {
 		socleH, varH, gainRisque, _ := CalculerReformeHaussesParMillesime(config.ReformeMillesime, config.Etablissement, config.CategorieQSE, true, 0.0)
-		socleH, varH, gainRisque, _ = ProratiserHaussesReforme(socleH, varH, gainRisque, 0.0, config.Quotite)
+		socleH, varH, gainRisque, _ = ProratiserHaussesReforme(socleH, varH, gainRisque, 0.0, quotiteRef)
 		hausseBase := socleH + varH
 		hausseRisque := hausseBase + gainRisque
 
 		tibRef := last.TraitementBrut
 		primesRef := last.IsrFixe + last.IsrSujetion + last.PrimeRisque
 		sftRef := last.Sft
-		baseNet := CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef, sftRef, config.Quotite).NetAPayer
-		gainNetBase = (CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef+hausseBase/12.0, sftRef, config.Quotite).NetAPayer - baseNet) * 12.0
+		baseNet := CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef, sftRef, quotiteRef).NetAPayer
+		gainNetBase = (CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef+hausseBase/12.0, sftRef, quotiteRef).NetAPayer - baseNet) * 12.0
 
 		scenarios = append(scenarios, reformeScenario{
 			libelle:     fmt.Sprintf("Réforme socle et variable (+%.0f € brut)", hausseBase),
@@ -302,7 +310,7 @@ func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfi
 			gainNet:     gainNetBase,
 		})
 		if gainRisque > 0 {
-			gainNetRisque = (CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef+hausseRisque/12.0, sftRef, config.Quotite).NetAPayer - baseNet) * 12.0
+			gainNetRisque = (CalculerNetQSEParAnneeEtQuotite(DernierMillesime, tibRef, primesRef+hausseRisque/12.0, sftRef, quotiteRef).NetAPayer - baseNet) * 12.0
 			scenarios = append(scenarios, reformeScenario{
 				libelle:     fmt.Sprintf("Réforme avec prime de risque (+%.0f € brut)", hausseRisque),
 				hausseBrute: hausseRisque,
@@ -339,6 +347,7 @@ func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfi
 			0,
 			scenarios,
 			config.ExclureSft,
+			config.NeutraliserMutuelle,
 		)
 	}
 
@@ -362,6 +371,7 @@ func CalculerJourDepassementAvecConfig(allData []*DashboardData, config AppConfi
 			wdPeriode,
 			scenarios,
 			config.ExclureSft,
+			config.NeutraliserMutuelle,
 		)
 	}
 

@@ -10,6 +10,8 @@ STATUT_AGENT=QSE
 CATEGORIE_QSE=B1
 # QUOTITE : 100 | 90 (32/35e) | 80 (6/7e) | 70 | 60 | 50
 QUOTITE=100.00
+# QUOTITE_AUTO : true (détectée par bulletin) | false (force QUOTITE sur tout l'historique)
+QUOTITE_AUTO=true
 # REFORME_MILLESIME : 2026-11 (cadrage actuel) | 2026-07 (propositions initiales)
 REFORME_MILLESIME=2026-11
 REFORME_HAUSSE_SOCLE=1445.00
@@ -43,6 +45,7 @@ TE_TAUX_NET=0.8144
 # --- 3. Options bulletins et primes ---
 EXCLURE_SFT=true
 AJUSTER_ACOMPTE=true
+NEUTRALISER_MUTUELLE=true
 # SIM_INDICE=
 PRIME=202468;ISR Part Fixe;0.8144;false
 PRIME=202470;ISR Part Variable;0.8144;true

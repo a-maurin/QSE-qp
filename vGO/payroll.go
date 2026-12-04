@@ -163,17 +163,29 @@ func TauxRemunerationQuotite(quotite float64) float64 {
 	return quotite / 100.0
 }
 
+// ResolveQuotiteMois détermine la quotité applicable pour un bulletin donné.
+// En mode automatique, la quotité détectée sur le bulletin prime ; sinon (ou si non détectée) on applique cfg.Quotite.
+func ResolveQuotiteMois(quotiteDetectee float64, cfg AppConfig) float64 {
+	if cfg.QuotiteAuto && quotiteDetectee > 0 && quotiteDetectee <= 100.0 {
+		return quotiteDetectee
+	}
+	if cfg.Quotite > 0 && cfg.Quotite <= 100.0 {
+		return cfg.Quotite
+	}
+	return 100.0
+}
+
 func CalculerNetQSEParAnneeEtQuotite(annee int, tib, primes, sft, quotite float64) ResultatCalcul {
 	b := GetBaremeSocial(annee)
-	pmssProrata := b.PMSS
-	if quotite > 0 && quotite < 100.0 {
-		pmssProrata = b.PMSS * (quotite / 100.0)
-	}
+	// Constat empirique ENSAP (QSE_A_TP50, 50 %, 2026) : le plafond URSSAF et la Tranche A IRCANTEC
+	// s'appliquent sur le PMSS plein du millésime quelle que soit la quotité, sans bascule en Tranche B.
+	_ = quotite
+	pmss := b.PMSS
 	brutHorsSFT := tib + primes
 	brutGlobal := brutHorsSFT + sft
 	assietteCSG := brutGlobal * b.AbattementFraisPro
-	partPlafonnee := math.Min(brutHorsSFT, pmssProrata)
-	partTrancheB := math.Max(0, brutHorsSFT-pmssProrata)
+	partPlafonnee := math.Min(brutHorsSFT, pmss)
+	partTrancheB := math.Max(0, brutHorsSFT-pmss)
 
 	csgD := assietteCSG * b.TauxCSGDeductible
 	csgND := assietteCSG * b.TauxCSGNonDeductible

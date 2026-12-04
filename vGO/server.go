@@ -258,12 +258,16 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 	}
 
 	NormalizeConfig(&config)
-	tauxRem := TauxRemunerationQuotite(config.Quotite)
 
-	// 1. Recalculer le volet contractuel (quotité, SFT, corrections) et le comparatif titulaire (jamais de contamination par SIM_INDICE)
+	// 1. Recalculer le volet contractuel (quotité mensuelle, SFT, mutuelle, corrections) et le comparatif titulaire (jamais de contamination par SIM_INDICE)
 	for _, d := range allData {
 		annee := extractYear(d.Date)
 		bareme := GetBaremeSocial(annee)
+		quotiteMois := ResolveQuotiteMois(d.QuotiteDetectee, config)
+		d.QuotiteAppliquee = quotiteMois
+		tauxRem := TauxRemunerationQuotite(quotiteMois)
+		cfgMois := config
+		cfgMois.Quotite = quotiteMois
 
 		if d.OrigCaptured {
 			d.NetPaye = d.OrigNetPaye
@@ -287,10 +291,10 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 			if config.ExclureSft {
 				sftNet = d.Sft * (1.0 - (bareme.TauxCSGDeductible+bareme.TauxCSGNonDeductible+bareme.TauxCRDS)*bareme.AbattementFraisPro)
 			}
-			primesSoumises := d.OrigPrimesSoumises
-			resQSE := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises, d.Sft, config.Quotite)
-			resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles, d.Sft, config.Quotite)
-			resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles-d.IsrResultats, d.Sft, config.Quotite)
+			primesSoumises := d.OrigPrimesSoumises + d.IndCompCsg
+			resQSE := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises, d.Sft, quotiteMois)
+			resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles, d.Sft, quotiteMois)
+			resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, d.TraitementBrut, primesSoumises-d.PrimesPonctuelles-d.IsrResultats, d.Sft, quotiteMois)
 
 			ponctuelSoumisNet := 0.0
 			if d.PrimesPonctuelles > 0 {
@@ -300,9 +304,13 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 			if d.IsrResultats > 0 {
 				isrResultatsNet = round(resQSEHorsPonctuels.NetAPayer - resQSEFixe.NetAPayer)
 			}
-			netRecurrentSym := round(d.NetAvantImpot - sftNet - d.FraisExoneres - ponctuelSoumisNet)
+			mutuelleAdj := 0.0
+			if config.NeutraliserMutuelle {
+				mutuelleAdj = d.ImpactNetPscAlan
+			}
+			netRecurrentSym := round(d.NetAvantImpot + mutuelleAdj - sftNet - d.FraisExoneres - ponctuelSoumisNet)
 			if netRecurrentSym <= 0 && d.NetPaye > 0 {
-				netRecurrentSym = round(d.NetPaye - sftNet)
+				netRecurrentSym = round(d.NetPaye + mutuelleAdj - sftNet)
 			}
 			netFixeMensuel := round(netRecurrentSym - isrResultatsNet)
 			if netFixeMensuel < 0 {
@@ -337,7 +345,7 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 			if d.TraitementBrut > 0 && pt > 0 && tauxRem > 0 {
 				inmQSE = int(math.Round(d.TraitementBrut / (pt * tauxRem)))
 			}
-			profil, err := ResoudreProfilTitulaire(config, inmQSE, pt)
+			profil, err := ResoudreProfilTitulaire(cfgMois, inmQSE, pt)
 			var tibTE, baseIfseTE, complTE, ciaMensuel float64
 			if err == nil {
 				tibTE = profil.Tib
@@ -350,7 +358,7 @@ func recalculateAllData(src []*DashboardData, config AppConfig, overrides Simula
 				d.EchelonTitulaire = profil.Echelon
 			} else {
 				tibTE = d.TraitementBrut
-				ciaMensuel = CalculerCiaProfil(config) / 12.0
+				ciaMensuel = CalculerCiaProfil(cfgMois) / 12.0
 			}
 
 			primesTEFixe := baseIfseTE + complTE
@@ -388,9 +396,15 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	}
 
 	NormalizeConfig(&config)
-	tauxRem := TauxRemunerationQuotite(config.Quotite)
 	lastReelCopy := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
 	projete := deepCopyData([]*DashboardData{realData[len(realData)-1]})[0]
+	quotiteMois := ResolveQuotiteMois(projete.QuotiteDetectee, config)
+	if projete.QuotiteAppliquee > 0 && config.QuotiteAuto {
+		quotiteMois = projete.QuotiteAppliquee
+	}
+	tauxRem := TauxRemunerationQuotite(quotiteMois)
+	cfgMois := config
+	cfgMois.Quotite = quotiteMois
 
 	annee := extractYear(projete.Date)
 	bareme := GetBaremeSocial(annee)
@@ -400,7 +414,7 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 		inmReel = int(math.Round(lastReelCopy.TraitementBrut / (lastReelCopy.PointIndice * tauxRem)))
 	}
 	echelonTEReel := 0
-	if pReel, err := ResoudreProfilTitulaire(config, inmReel, lastReelCopy.PointIndice); err == nil {
+	if pReel, err := ResoudreProfilTitulaire(cfgMois, inmReel, lastReelCopy.PointIndice); err == nil {
 		echelonTEReel = pReel.Echelon
 	}
 
@@ -411,7 +425,7 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 	}
 
 	oldTIB := projete.TraitementBrut
-	oldPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres
+	oldPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres + projete.IndCompCsg
 	oldSFT := projete.Sft
 
 	if overrides.Indice != nil && *overrides.Indice > 0 {
@@ -424,11 +438,11 @@ func computeSimulationProspective(realData []*DashboardData, config AppConfig, o
 		projete.IsrFixe = *overrides.Isr
 	}
 
-	newPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres
-	projete.BrutTotal = round(projete.TraitementBrut + projete.Sft + newPrimesSoumises + projete.FraisExoneres)
+	newPrimesSoumises := projete.IsrFixe + projete.IsrResultats + projete.Primes - projete.FraisExoneres + projete.IndCompCsg
+	projete.BrutTotal = round(projete.TraitementBrut + projete.Sft + newPrimesSoumises + projete.ParticipationPscOptions + projete.FraisExoneres)
 
-	oldResQSE := CalculerNetQSEParAnneeEtQuotite(annee, oldTIB, oldPrimesSoumises, oldSFT, config.Quotite)
-	newResQSE := CalculerNetQSEParAnneeEtQuotite(annee, projete.TraitementBrut, newPrimesSoumises, projete.Sft, config.Quotite)
+	oldResQSE := CalculerNetQSEParAnneeEtQuotite(annee, oldTIB, oldPrimesSoumises, oldSFT, quotiteMois)
+	newResQSE := CalculerNetQSEParAnneeEtQuotite(annee, projete.TraitementBrut, newPrimesSoumises, projete.Sft, quotiteMois)
 	deltaNet := newResQSE.NetAPayer - oldResQSE.NetAPayer
 
 	oldNetAvantImpot := projete.NetAvantImpot
@@ -645,6 +659,8 @@ func generateHTML(raw []*DashboardData, config AppConfig, overrides SimulationOv
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{MODE_COMPARAISON}}", config.ModeComparaison)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{ECHELON_CIBLE}}", strconv.Itoa(config.EchelonCible))
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{QUOTITE}}", fmt.Sprintf("%.2f", config.Quotite))
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{QUOTITE_AUTO}}", strconv.FormatBool(config.QuotiteAuto))
+	updatedHtml = strings.ReplaceAll(updatedHtml, "{{NEUTRALISER_MUTUELLE}}", strconv.FormatBool(config.NeutraliserMutuelle))
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{REFORME_MILLESIME}}", config.ReformeMillesime)
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{GRILLE_NON_VERIFIEE}}", strconv.FormatBool(config.GrilleNonVerifiee))
 	updatedHtml = strings.ReplaceAll(updatedHtml, "{{TE_GRADE_CIBLE}}", config.TeGradeCible)
@@ -925,9 +941,11 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 			GroupeCible        *string  `json:"groupe_cible"`
 			TypeService        *string  `json:"type_service"`
 			ModeComparaison    *string  `json:"mode_comparaison"`
-			EchelonCible       *int     `json:"echelon_cible"`
-			Quotite            *float64 `json:"quotite"`
-			ReformeMillesime   *string  `json:"reforme_millesime"`
+			EchelonCible        *int     `json:"echelon_cible"`
+			Quotite             *float64 `json:"quotite"`
+			QuotiteAuto         *bool    `json:"quotite_auto"`
+			NeutraliserMutuelle *bool    `json:"neutraliser_mutuelle"`
+			ReformeMillesime    *string  `json:"reforme_millesime"`
 			Grade              *string  `json:"grade"`
 			Groupe             *int     `json:"groupe"`
 			Zone               *string  `json:"zone"`
@@ -994,6 +1012,12 @@ func setupRouterWithShutdown(shutdownCh chan struct{}) *http.ServeMux {
 		}
 		if newCfg.Quotite != nil {
 			cfg.Quotite = *newCfg.Quotite
+		}
+		if newCfg.QuotiteAuto != nil {
+			cfg.QuotiteAuto = *newCfg.QuotiteAuto
+		}
+		if newCfg.NeutraliserMutuelle != nil {
+			cfg.NeutraliserMutuelle = *newCfg.NeutraliserMutuelle
 		}
 		if newCfg.ReformeMillesime != nil {
 			cfg.ReformeMillesime = *newCfg.ReformeMillesime

@@ -30,6 +30,39 @@ import (
 )
 
 var numRegex = regexp.MustCompile(`(?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?`)
+var tempsTravailRegex = regexp.MustCompile(`(?i)TEMPS\s+DE\s+TRAVAIL\s+(\d+(?:[.,]\d+)?)\s*H`)
+var tempsPartielPctRegex = regexp.MustCompile(`(?i)TEMPS\s+PARTIEL[^\n\r]{0,25}?(\d{2}(?:[.,]\d+)?)\s*%`)
+
+func snapQuotiteStatutaire(pct float64) float64 {
+	if pct <= 0 {
+		return 0
+	}
+	for _, palier := range []float64{50, 60, 70, 80, 90, 100} {
+		if math.Abs(pct-palier) <= 0.5 {
+			return palier
+		}
+	}
+	if pct > 100.0 {
+		return 100.0
+	}
+	return math.Round(pct*10.0) / 10.0
+}
+
+// detectQuotiteFromText extrait la quotité de travail depuis les mentions d'en-tête ENSAP
+// (TEMPS DE TRAVAIL <heures> H rapporté à 151,67 H, ou mention TEMPS PARTIEL <pct> %).
+func detectQuotiteFromText(text string) float64 {
+	if m := tempsTravailRegex.FindStringSubmatch(text); len(m) >= 2 {
+		if heures, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64); err == nil && heures > 0 {
+			return snapQuotiteStatutaire((heures / 151.67) * 100.0)
+		}
+	}
+	if m := tempsPartielPctRegex.FindStringSubmatch(text); len(m) >= 2 {
+		if pct, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64); err == nil && pct > 0 {
+			return snapQuotiteStatutaire(pct)
+		}
+	}
+	return 0
+}
 
 func parseFrenchAmount(raw string) (float64, error) {
 	s := strings.TrimSpace(raw)
@@ -279,8 +312,33 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	var isrSujetion float64
 	var isrResults float64
 	var primeRisque float64
+	var indCompCsg float64
+	var participationPscOptions float64
+	var mutuelleSalariale float64
+	var mutuelleEmployeur float64
 
 	seenCodes := make(map[string]bool)
+
+	// Rubriques CSG / PSC 2026 / Mutuelle obligatoire ALAN : extraites séparément sans double comptage
+	if val := getSumForCode(text, "202209", 150); val != nil {
+		indCompCsg = *val
+	}
+	seenCodes["202209"] = true
+	if val := getSumForCode(text, "202483", 150); val != nil {
+		participationPscOptions = *val
+	}
+	seenCodes["202483"] = true
+	for _, codeMut := range []string{"720376", "720377", "720378", "720379"} {
+		if val := getSumForCode(text, codeMut, 220); val != nil {
+			mutuelleSalariale += *val
+		}
+		seenCodes[codeMut] = true
+	}
+	mutuelleSalariale = round(mutuelleSalariale)
+	if val := getSumForCode(text, "720380", 220); val != nil {
+		mutuelleEmployeur = round(*val)
+	}
+	seenCodes["720380"] = true
 
 	// 1. Remboursements de frais exonérés de cotisations sociales (brut = net)
 	// Code 200042 : Forfait télétravail
@@ -339,7 +397,16 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	annee := extractYear(dateKey)
 	bareme := GetBaremeSocial(annee)
 
-	brutTotal := round(tBrut + sft + totalPrimesSoumisesBrut + fraisExoneresBrut)
+	quotiteDetectee := detectQuotiteFromText(text)
+	quotiteMois := ResolveQuotiteMois(quotiteDetectee, config)
+
+	brutTotal := round(tBrut + sft + totalPrimesSoumisesBrut + indCompCsg + participationPscOptions + fraisExoneresBrut)
+
+	var impactNetPscAlan float64
+	if mutuelleSalariale != 0 || mutuelleEmployeur != 0 || participationPscOptions != 0 {
+		tauxCSGCRDS := bareme.TauxCSGDeductible + bareme.TauxCSGNonDeductible + bareme.TauxCRDS
+		impactNetPscAlan = round(mutuelleSalariale + (mutuelleEmployeur+participationPscOptions)*tauxCSGCRDS - participationPscOptions)
+	}
 
 	var smic float64
 	if dateKey < "2024-11" {
@@ -380,9 +447,10 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	}
 
 	pointIndice := getPointIndice(dateKey)
-	resQSE := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut, sft, config.Quotite)
-	resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut, sft, config.Quotite)
-	resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, totalPrimesSoumisesBrut-totalPonctuelSoumisBrut-isrResults, sft, config.Quotite)
+	assiettePrimesSoumises := totalPrimesSoumisesBrut + indCompCsg
+	resQSE := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, assiettePrimesSoumises, sft, quotiteMois)
+	resQSEHorsPonctuels := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, assiettePrimesSoumises-totalPonctuelSoumisBrut, sft, quotiteMois)
+	resQSEFixe := CalculerNetQSEParAnneeEtQuotite(annee, tBrut, assiettePrimesSoumises-totalPonctuelSoumisBrut-isrResults, sft, quotiteMois)
 
 	ponctuelSoumisNet := 0.0
 	if totalPonctuelSoumisBrut > 0 {
@@ -398,12 +466,14 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	var grilleNonVerifiee bool
 	var noteAlerte string
 	if tBrut > 0 || strings.EqualFold(config.ModeComparaison, "ECHELON") {
-		tauxRem := TauxRemunerationQuotite(config.Quotite)
+		tauxRem := TauxRemunerationQuotite(quotiteMois)
 		inmQSE := 0
 		if tBrut > 0 && pointIndice > 0 && tauxRem > 0 {
 			inmQSE = int(math.Round(tBrut / (pointIndice * tauxRem)))
 		}
-		profil, err := ResoudreProfilTitulaire(config, inmQSE, pointIndice)
+		cfgMois := config
+		cfgMois.Quotite = quotiteMois
+		profil, err := ResoudreProfilTitulaire(cfgMois, inmQSE, pointIndice)
 		if err == nil {
 			tibTE = profil.Tib
 			baseIfseTE = profil.IfseBase
@@ -431,9 +501,13 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	// Net récurrent symétrique : exclut uniquement les remboursements de frais exonérés (1:1)
 	// et les éléments ponctuels soumis à cotisations (net exact du millésime), tout en conservant
 	// l'ISR part résultats face au CIA titulaire.
-	netRecurrentSym := round(netAvantVal - sftNet - fraisExoneresBrut - ponctuelSoumisNet)
+	mutuelleAdj := 0.0
+	if config.NeutraliserMutuelle {
+		mutuelleAdj = impactNetPscAlan
+	}
+	netRecurrentSym := round(netAvantVal + mutuelleAdj - sftNet - fraisExoneresBrut - ponctuelSoumisNet)
 	if netRecurrentSym <= 0 && netPayeAjuste > 0 {
-		netRecurrentSym = round(netPayeAjuste - sftNet)
+		netRecurrentSym = round(netPayeAjuste + mutuelleAdj - sftNet)
 	}
 	netFixeMensuel := round(netRecurrentSym - isrResultatsNet)
 	if netFixeMensuel < 0 {
@@ -460,6 +534,13 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		Sft:                     sft,
 		Primes:                  round(totalPrimesSoumisesBrut - isrFixe - isrResults + fraisExoneresBrut),
 		FraisExoneres:           round(fraisExoneresBrut),
+		IndCompCsg:              round(indCompCsg),
+		ParticipationPscOptions: round(participationPscOptions),
+		MutuelleSalariale:       round(mutuelleSalariale),
+		MutuelleEmployeur:       round(mutuelleEmployeur),
+		ImpactNetPscAlan:        round(impactNetPscAlan),
+		QuotiteDetectee:         quotiteDetectee,
+		QuotiteAppliquee:        quotiteMois,
 		PrimesPonctuelles:       round(totalPonctuelSoumisBrut),
 		PrimesPonctuellesNet:    round(ponctuelSoumisNet),
 		BrutTotal:               brutTotal,

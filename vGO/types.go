@@ -43,6 +43,7 @@ type AppConfig struct {
 	ModeComparaison       string                      `json:"mode_comparaison"`
 	EchelonCible          int                         `json:"echelon_cible"`
 	Quotite               float64                     `json:"quotite"`
+	QuotiteAuto           bool                        `json:"quotite_auto"`
 	ReformeMillesime      string                      `json:"reforme_millesime"`
 	GrilleNonVerifiee     bool                        `json:"grille_non_verifiee"`
 	TeGradeCible          string                      `json:"te_grade_cible"`
@@ -55,6 +56,7 @@ type AppConfig struct {
 	TeCiaAnnuel           float64                     `json:"te_cia_annuel"`
 	ExclureSft            bool                        `json:"exclure_sft"`
 	AjusterAcompte        bool                        `json:"ajuster_acompte"`
+	NeutraliserMutuelle   bool                        `json:"neutraliser_mutuelle"`
 	ReformeHausseSocle    float64                     `json:"reforme_hausse_socle"`
 	ReformeHausseVariable float64                     `json:"reforme_hausse_variable"`
 	ReformePrimeRisque    bool                        `json:"reforme_prime_risque"`
@@ -79,6 +81,13 @@ type DashboardData struct {
 	Sft                     float64  `json:"sft"`
 	Primes                  float64  `json:"primes"`
 	FraisExoneres           float64  `json:"frais_exoneres"`
+	IndCompCsg              float64  `json:"ind_comp_csg"`
+	ParticipationPscOptions float64  `json:"participation_psc_options"`
+	MutuelleSalariale       float64  `json:"mutuelle_salariale"`
+	MutuelleEmployeur       float64  `json:"mutuelle_employeur"`
+	ImpactNetPscAlan        float64  `json:"impact_net_psc_alan"`
+	QuotiteDetectee         float64  `json:"quotite_detectee,omitempty"`
+	QuotiteAppliquee        float64  `json:"quotite_appliquee"`
 	PrimesPonctuelles       float64  `json:"primes_ponctuelles"`
 	PrimesPonctuellesNet    float64  `json:"primes_ponctuelles_net"`
 	BrutTotal               float64  `json:"brut_total"`

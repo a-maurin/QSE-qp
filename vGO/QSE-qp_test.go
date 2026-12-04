@@ -66,9 +66,11 @@ func TestCanonicalConfigSaveRead(t *testing.T) {
 		TeCiaNiveauPerf:   4,
 		TeTauxNet:         0.8144,
 		TeCiaAnnuel:       850.0,
-		ExclureSft:        true,
-		AjusterAcompte:    true,
-		SimIndice:         &simIndice,
+		ExclureSft:          true,
+		AjusterAcompte:      true,
+		QuotiteAuto:         false,
+		NeutraliserMutuelle: false,
+		SimIndice:           &simIndice,
 		SimSft:            &simSft,
 		SimIsr:            &simIsr,
 		SimTauxPas:        &simTaux,
@@ -100,6 +102,12 @@ func TestCanonicalConfigSaveRead(t *testing.T) {
 	}
 	if readCfg.SimTauxPas == nil || *readCfg.SimTauxPas != 3.2 {
 		t.Errorf("Attendu SimTauxPas 3.2, obtenu %v", readCfg.SimTauxPas)
+	}
+	if readCfg.QuotiteAuto {
+		t.Errorf("Attendu QuotiteAuto=false après sauvegarde explicite")
+	}
+	if readCfg.NeutraliserMutuelle {
+		t.Errorf("Attendu NeutraliserMutuelle=false après sauvegarde explicite")
 	}
 }
 
@@ -1450,6 +1458,188 @@ func TestLot4_ImportLoadPDFsEtUpdateIPC(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(tmpDir, "data.json")); err != nil {
 		t.Errorf("POST /api/reload aurait dû synchroniser data.json: %v", err)
+	}
+}
+
+func TestPMSSPleinTempsPartiel_QSE_A_TP50(t *testing.T) {
+	// Preuve empirique ENSAP (2026_11_BP_novembre_QSE_A_TP50.pdf, temps partiel 50 %, brut soumis 2 206,01 €) :
+	// le PMSS plein (4 005 € en 2026) s'applique sans proratisation : 100 % en URSSAF plafonnée et IRCANTEC Tr. A.
+	b := GetBaremeSocial(2026)
+	brutSoumis := 2206.01
+	partPlafonnee := math.Min(brutSoumis, b.PMSS)
+	partTrancheB := math.Max(0, brutSoumis-b.PMSS)
+
+	if math.Abs(partPlafonnee-2206.01) > 0.001 || partTrancheB != 0 {
+		t.Fatalf("Assiette plafonnée attendue 2206.01 / Tr.B 0, obtenu %.2f / %.2f", partPlafonnee, partTrancheB)
+	}
+	urssafPlaf := round(partPlafonnee * b.TauxUrssafPlafonnee)
+	urssafDeplaf := round(brutSoumis * b.TauxUrssafDeplafonnee)
+	ircantecA := round(partPlafonnee * b.TauxIrcantecTrA)
+	ircantecB := round(partTrancheB * b.TauxIrcantecTrB)
+
+	if urssafPlaf != 152.21 || urssafDeplaf != 8.82 || ircantecA != 62.65 || ircantecB != 0.00 {
+		t.Errorf("Cotisations 2026 TP50 attendues (152.21 / 8.82 / 62.65 / 0.00), obtenu (%.2f / %.2f / %.2f / %.2f)",
+			urssafPlaf, urssafDeplaf, ircantecA, ircantecB)
+	}
+
+	res50 := CalculerNetQSEParAnneeEtQuotite(2026, 1750.04, 455.97, 0.0, 50.0)
+	res100 := CalculerNetQSEParAnneeEtQuotite(2026, 1750.04, 455.97, 0.0, 100.0)
+	if math.Abs(res50.NetAPayer-res100.NetAPayer) > 0.001 {
+		t.Errorf("Le PMSS plein doit donner un net identique à quotité 50%% et 100%% (%.4f vs %.4f)", res50.NetAPayer, res100.NetAPayer)
+	}
+	if math.Abs(res50.NetAPayer-1772.08) > 0.02 {
+		t.Errorf("NetAPayer QSE_A_TP50 hors PSC attendu ~1772.08, obtenu %.2f", res50.NetAPayer)
+	}
+}
+
+func TestExtractionPSCAlanEtNeutralisation(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	pdfFile := filepath.Join(tmpDir, "2026_11_BP_novembre.pdf")
+	if err := os.WriteFile(pdfFile, []byte("%PDF-1.4\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(pdfFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Texte synthétique anonymisé (zéro donnée personnelle) reproduisant la structure ENSAP PSC/ALAN 2026 à 50 %
+	syntheticText := `TEMPS DE TRAVAIL 75,83 H
+101000 TRAITEMENT BRUT 1750,04
+202209 IND. COMPENSATRICE CSG 0,55
+202468 I.S.R. PART FIXE 455,42
+202483 PARTICIPATION PSC OPTIONS 5,00
+720376 ALAN PART FORFAIT. 14,54
+720377 ALAN PART SOLIDAIRE 16,34
+720378 ALAN ACTION SOCIALE 0,13
+720379 ALAN AIDE RETRAITES 0,81
+720380 ALAN PART EMPLOYEUR 36,35
+011100 NET A PAYER AVANT IMPOT SUR LE REVENU 1741,26
+011300 MONTANT NET SOCIAL 1749,64
+558000 PRELEVEMENT A LA SOURCE 0,00
+`
+	cache := &AppCache{
+		Files: map[string]PDFCacheEntry{
+			"2026_11_BP_novembre.pdf": {Size: info.Size(), ModTime: info.ModTime(), Text: syntheticText},
+		},
+		InseeIPC: map[string]float64{},
+	}
+
+	cfg := defaultAppConfig()
+	cfg.CategorieQSE = "A1"
+	cfg.CorpsCible = "IAE"
+	cfg.GradeCible = "IAE"
+	cfg.GroupeCible = "G3-1"
+	cfg.Primes = []PrimeConfig{
+		{Code: "202468", Name: "ISR Part Fixe", NetRate: 0.8144, Exceptional: false},
+		// Même si l'utilisateur déclarait par erreur 202483 ou 202209 en prime, aucun double comptage ne doit survenir
+		{Code: "202483", Name: "Options PSC", NetRate: 1.0, Exceptional: false},
+		{Code: "202209", Name: "Ind Comp CSG", NetRate: 0.8144, Exceptional: false},
+	}
+
+	d := parsePDF(pdfFile, cfg, cache, "")
+	if d == nil {
+		t.Fatalf("parsePDF a retourné nil")
+	}
+	if d.IndCompCsg != 0.55 || d.ParticipationPscOptions != 5.00 {
+		t.Errorf("Rubriques PSC/CSG attendues (0.55 / 5.00), obtenu (%.2f / %.2f)", d.IndCompCsg, d.ParticipationPscOptions)
+	}
+	if d.MutuelleSalariale != 31.82 || d.MutuelleEmployeur != 36.35 {
+		t.Errorf("Mutuelle ALAN attendue (31.82 / 36.35), obtenu (%.2f / %.2f)", d.MutuelleSalariale, d.MutuelleEmployeur)
+	}
+	if d.ImpactNetPscAlan != 30.83 {
+		t.Errorf("ImpactNetPscAlan attendu 30.83, obtenu %.2f", d.ImpactNetPscAlan)
+	}
+	if d.FraisExoneres != 0.0 || d.Primes != 0.0 {
+		t.Errorf("Aucun double comptage attendu dans FraisExoneres/Primes, obtenu %.2f / %.2f", d.FraisExoneres, d.Primes)
+	}
+	if d.BrutTotal != 2211.01 || d.NetAvantImpot != 1741.26 {
+		t.Errorf("BrutTotal/NetAvantImpot attendus (2211.01 / 1741.26), obtenu (%.2f / %.2f)", d.BrutTotal, d.NetAvantImpot)
+	}
+	if math.Abs(d.SimulatedNetQSE-(d.NetAvantImpot+d.ImpactNetPscAlan)) > 0.02 {
+		t.Errorf("Écart SimulatedNetQSE vs NetAvantImpot+ImpactNetPscAlan trop élevé: %.2f vs %.2f", d.SimulatedNetQSE, d.NetAvantImpot+d.ImpactNetPscAlan)
+	}
+	if d.QuotiteDetectee != 50.0 || d.QuotiteAppliquee != 50.0 {
+		t.Errorf("Quotité détectée/appliquée attendue 50/50, obtenu %.1f/%.1f", d.QuotiteDetectee, d.QuotiteAppliquee)
+	}
+	// NeutraliserMutuelle=true par défaut : NetRecurrentSymetrique réintègre 30.83 €
+	if math.Abs(d.NetRecurrentSymetrique-1772.09) > 0.01 {
+		t.Errorf("NetRecurrentSymetrique (neutralisé) attendu 1772.09, obtenu %.2f", d.NetRecurrentSymetrique)
+	}
+
+	// Bascule NeutraliserMutuelle=false via recalculateAllData : NetRecurrentSymetrique revient à 1741.26 €
+	cfgNoMut := cfg
+	cfgNoMut.NeutraliserMutuelle = false
+	recalc := recalculateAllData([]*DashboardData{d}, cfgNoMut, SimulationOverrides{})
+	if math.Abs(recalc[0].NetRecurrentSymetrique-1741.26) > 0.01 {
+		t.Errorf("NetRecurrentSymetrique (non neutralisé) attendu 1741.26, obtenu %.2f", recalc[0].NetRecurrentSymetrique)
+	}
+
+	// Vérification cohérente dans CalculerJourDepassementAvecConfig
+	var yearNeutral, yearRaw []*DashboardData
+	for m := 1; m <= 12; m++ {
+		c1 := *d
+		c1.Date = fmt.Sprintf("2026-%02d", m)
+		c2 := *recalc[0]
+		c2.Date = c1.Date
+		yearNeutral = append(yearNeutral, &c1)
+		yearRaw = append(yearRaw, &c2)
+	}
+	repNeutral := CalculerJourDepassementAvecConfig(yearNeutral, cfg)
+	repRaw := CalculerJourDepassementAvecConfig(yearRaw, cfgNoMut)
+	diffNetReel := repNeutral.AnneeCivile.NetReel.MontantQSE - repRaw.AnneeCivile.NetReel.MontantQSE
+	if math.Abs(diffNetReel-(30.83*12.0)) > 0.05 {
+		t.Errorf("Écart annuel NetReel NeutraliserMutuelle attendu %.2f, obtenu %.2f", 30.83*12.0, diffNetReel)
+	}
+}
+
+func TestQuotiteAutoDetectionEtHistoriqueVariable(t *testing.T) {
+	if q := detectQuotiteFromText("TEMPS DE TRAVAIL 75,83 H"); q != 50.0 {
+		t.Errorf("75,83 H attendu 50, obtenu %.1f", q)
+	}
+	if q := detectQuotiteFromText("TEMPS DE TRAVAIL 151,67 H"); q != 100.0 {
+		t.Errorf("151,67 H attendu 100, obtenu %.1f", q)
+	}
+	if q := detectQuotiteFromText("TEMPS DE TRAVAIL 121,34 H"); q != 80.0 {
+		t.Errorf("121,34 H attendu 80, obtenu %.1f", q)
+	}
+	if q := detectQuotiteFromText("BULLETIN SANS MENTION D HEURES"); q != 0.0 {
+		t.Errorf("Sans mention attendu 0, obtenu %.1f", q)
+	}
+
+	pt := 4.92278
+	// Historique variable : mois 1 à 100 %, mois 2 à 80 %, mois 3 à 50 % (INM 420)
+	hist := []*DashboardData{
+		{Date: "2026-01", TraitementBrut: round(420 * pt * 1.0), PointIndice: pt, QuotiteDetectee: 100.0, OrigCaptured: true, OrigNetAvantImpot: 2100},
+		{Date: "2026-02", TraitementBrut: round(420 * pt * (6.0 / 7.0)), PointIndice: pt, QuotiteDetectee: 80.0, OrigCaptured: true, OrigNetAvantImpot: 1850},
+		{Date: "2026-03", TraitementBrut: round(420 * pt * 0.5), PointIndice: pt, QuotiteDetectee: 50.0, OrigCaptured: true, OrigNetAvantImpot: 1200},
+		{Date: "2026-04", TraitementBrut: round(420 * pt * 0.5), PointIndice: pt, QuotiteDetectee: 0.0, OrigCaptured: true, OrigNetAvantImpot: 1200},
+	}
+
+	cfgAuto := defaultAppConfig()
+	cfgAuto.QuotiteAuto = true
+	cfgAuto.Quotite = 70.0 // fallback uniquement si QuotiteDetectee == 0
+	resAuto := recalculateAllData(hist, cfgAuto, SimulationOverrides{})
+	if resAuto[0].QuotiteAppliquee != 100 || resAuto[1].QuotiteAppliquee != 80 || resAuto[2].QuotiteAppliquee != 50 || resAuto[3].QuotiteAppliquee != 70 {
+		t.Errorf("Quotités auto attendues [100 80 50 70], obtenu [%.0f %.0f %.0f %.0f]",
+			resAuto[0].QuotiteAppliquee, resAuto[1].QuotiteAppliquee, resAuto[2].QuotiteAppliquee, resAuto[3].QuotiteAppliquee)
+	}
+	// Sur les 3 premiers mois, l'INM titulaire résolu doit correspondre à l'INM 420 reconstruit pour chaque quotité
+	if resAuto[0].SimulatedBrutBaseTE <= resAuto[1].SimulatedBrutBaseTE || resAuto[1].SimulatedBrutBaseTE <= resAuto[2].SimulatedBrutBaseTE {
+		t.Errorf("Le brut titulaire doit refléter la quotité mensuelle (100%% > 80%% > 50%%) : %.2f / %.2f / %.2f",
+			resAuto[0].SimulatedBrutBaseTE, resAuto[1].SimulatedBrutBaseTE, resAuto[2].SimulatedBrutBaseTE)
+	}
+
+	// Forçage manuel : QuotiteAuto=false force 80 % sur tous les mois
+	cfgForce := cfgAuto
+	cfgForce.QuotiteAuto = false
+	cfgForce.Quotite = 80.0
+	resForce := recalculateAllData(hist, cfgForce, SimulationOverrides{})
+	for i, d := range resForce {
+		if d.QuotiteAppliquee != 80.0 {
+			t.Errorf("Mois %d en forçage manuel attendu 80, obtenu %.0f", i, d.QuotiteAppliquee)
+		}
 	}
 }
 
