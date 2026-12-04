@@ -1,9 +1,11 @@
-=== COMMENT METTRE À JOUR LE TABLEAU DE BORD ===
+=== MODE D'EMPLOI RAPIDE QSE-qp ===
 
-1. Connectez-vous à l'ENSAP et téléchargez vos nouvelles fiches de paie.
-2. Laissez-les dans votre dossier "Téléchargements" (ou "Downloads").
+1. Connectez-vous sur ensap.gouv.fr et téléchargez vos bulletins PDF sans les renommer.
+2. Laissez-les dans votre dossier "Téléchargements" (ou déposez-les dans "fichiers_sources").
 3. Lancement :
    - Sous Windows : double-cliquez sur "Lancer_QSE-qp.bat"
    - Sous Linux : lancez "./Lancer_QSE-qp.sh" (ou double-cliquez dessus)
 
-Le programme va automatiquement récupérer vos fiches, mettre à jour les calculs et ouvrir votre tableau de bord dans votre navigateur.
+Tout fonctionne 100 % localement sur votre ordinateur : aucune donnée personnelle n'est envoyée sur internet.
+Dans le tableau de bord, cliquez sur le bouton "Paramétrage" pour ajuster votre profil, le temps partiel (détecté automatiquement ou forcé) ou la neutralisation de la mutuelle obligatoire PSC/ALAN.
+Pour imprimer ou exporter en PDF sur une seule page, utilisez Ctrl+P (format A4 paysage).

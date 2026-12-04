@@ -6,11 +6,13 @@ QSE-qp est un outil autonome d'analyse et de projection des bulletins de paie is
 
 - **Toutes les catégories du Quasi-Statut Environnement** (`C1`, `C2`, `B1`, `B2`, `A1`, `A2`, `A+1`, `A+2`), avec comparaison au choix parmi **9 corps titulaires** (30 grades vérifiés sur le référentiel de référence CISIRH juillet 2026) : `TE`, `ATE`, `TSDD`, `SACDD`, `IAE`, `ITPE`, `AAE`, `IPEF` et `AAAE/ATAE`.
 - **Les contractuels de droit commun** (décret n° 86-83) et les **contrats de projet**, y compris en rémunération « tout indiciaire » sans ISR grâce au mode de comparaison manuel par **échelon cible**.
-- **La prise en compte des temps partiels** selon les règles statutaires en vigueur (`80 %` rémunéré `6/7e`, `90 %` rémunéré `32/35e`, proratisation du PMSS et maintien intégral du CIA à partir de 80 %).
+- **La prise en compte des temps partiels** avec auto-détection mensuelle de la quotité (`50 %` à `100 %`, `80 %` rémunéré `6/7e`, `90 %` rémunéré `32/35e`), application du **PMSS plein** (non proratisé, conforme à la paie DGFiP/ENSAP), maintien intégral du CIA dès 80 % et possibilité de forçage manuel dans le paramétrage.
+- **La mutuelle obligatoire PSC / ALAN 2026** : prise en compte de la retenue salariale ALAN et option « Neutraliser la mutuelle obligatoire PSC/ALAN dans le comparatif » activée par défaut pour préserver l'équité face au titulaire, sans modifier le Net Payé réel.
+- **Le parseur ENSAP v2** : réconciliation automatique de chaque bulletin contre `TOTAUX DU MOIS`, table de codes externalisée (`vGO/data/codes_ensap.json`), bandeau discret non bloquant pour signaler un éventuel nouveau code ENSAP sans donnée personnelle, et protection de l'INM titulaire lors des mois à retenue.
 
 Le tableau de bord permet de suivre l'évolution des rémunérations nettes, de simuler l'écart face à un corps titulaire équivalent, d'estimer l'effet des projets de réforme QSE et de mesurer le pouvoir d'achat en euros constants à l'aide des indices d'inflation de l'INSEE.
 
-**Aucune connaissance en informatique ou en programmation n'est nécessaire pour l'utiliser.** L'ensemble des traitements est exécuté localement sur votre ordinateur : aucune donnée personnelle issue de vos bulletins de paie n'est envoyée sur internet.
+**Aucune connaissance en informatique ou en programmation n'est nécessaire pour l'utiliser.** L'ensemble des traitements est exécuté 100 % localement et hors-ligne sur votre ordinateur : aucun appel réseau n'est émis avec vos données, et le cache local `v2` (`cache_extractions.json`) ne stocke plus aucun texte brut ni donnée personnelle (nom, NIR, adresse, IBAN).
 
 ---
 
@@ -98,7 +100,7 @@ Le profil actif se règle directement depuis le bouton **Paramétrage** du table
 - **Agent QSE A1 comparé au corps IAE** : statut `QSE`, catégorie `A1`, corps cible `IAE` (`IAE`, service `TERRITORIAL` groupe `G4` ou `NATIONAL` groupe `G3-2`, mode `INM`). En catégorie A et A+, la prime de risque de 3 600 €/an étant déjà perçue dans le QSE actuel, la simulation n'ajoute pas de second scénario de prime de risque.
 - **Contrat de projet (ou décret 86-83) rémunéré « tout indiciaire »** : statut `CONTRAT_PROJET` (ou `DECRET_86_83`), corps cible adapté (par exemple `AAE` ou `ITPE`), mode de comparaison `ECHELON` avec sélection de l'échelon cible. Les cartes et projections propres à la réforme QSE sont alors masquées automatiquement.
 
-Les référentiels de barèmes (`grilles_indiciaires.json`, `rifseep_ofb.json` et `qse_referentiel.json`) sont embarqués directement dans l'exécutable pour une autonomie totale. Ils sont également fournis dans `vGO/data/` (et dans `data/` au sein du pack) : toute modification locale de ces fichiers est prise en compte au lancement sans avoir à recompiler le programme.
+Les référentiels de barèmes (`grilles_indiciaires.json`, `rifseep_ofb.json`, `qse_referentiel.json` et `codes_ensap.json`) sont embarqués directement dans l'exécutable pour une autonomie totale. Ils sont également fournis dans `vGO/data/` : toute modification locale de ces fichiers est prise en compte au lancement sans avoir à recompiler le programme.
 
 ## Moteur de calcul et règles de paie
 
@@ -109,7 +111,8 @@ Les calculs s'appuient sur une historisation annuelle des barèmes statutaires e
 - Traitement indiciaire brut (TIB) : produit de l'indice majoré par la valeur unitaire du point d'indice de la fonction publique, ajusté selon la quotité de temps de travail (`6/7e` à 80 %, `32/35e` à 90 %, prorata direct en dessous de 80 %).
 - Brut global : somme du traitement indiciaire brut et des primes ou indemnités.
 - CSG et CRDS : prélèvement de 9,70 % (dont 6,80 % de CSG déductible, 2,40 % de CSG non déductible et 0,50 % de CRDS) assis sur 98,25 % du brut global au titre de l'abattement pour frais professionnels.
-- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (PMSS annuel, proratisé en cas de temps partiel), majorée de 0,40 % sur l'intégralité du traitement brut.
+- Sécurité sociale (URSSAF) : cotisation salariale de 6,90 % sur la part de rémunération plafonnée au plafond mensuel de la sécurité sociale (**PMSS plein**, non proratisé en cas de temps partiel conformément à la paie DGFiP/ENSAP), majorée de 0,40 % sur l'intégralité du traitement brut.
+- Mutuelle obligatoire PSC / ALAN 2026 : prise en compte de la retenue salariale ALAN avec option de neutralisation activée par défaut dans le comparatif titulaire, sans altérer le Net Payé réel.
 - Retraite complémentaire IRCANTEC : prélèvement historisé sur la tranche A (`2,80 %` en 2024–2025, `2,84 %` à compter du 1er janvier 2026 sur l'assiette inférieure ou égale au PMSS) et sur la tranche B (`6,95 %` en 2024–2025, `7,06 %` à compter du 1er janvier 2026 sur l'assiette excédant le PMSS).
 - Projections de réforme QSE : deux millésimes sont sélectionnables pour les agents QSE (`2026-11` par défaut correspondant au cadrage actualisé de novembre 2026, et `2026-07` en option pour les propositions initiales de juillet 2026).
 
@@ -118,7 +121,7 @@ Les calculs s'appuient sur une historisation annuelle des barèmes statutaires e
 La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titulaire de l'État pour le corps et le grade cibles choisis (`TE`, `ATE`, `TSDD`, `SACDD`, `IAE`, `ITPE`, `AAE`, `IPEF`, `AAAE/ATAE`) :
 
 - Brut global : traitement indiciaire brut (y compris chevrons hors-échelle `HEA` pour les grades concernés), primes (RIFSEEP) et nouvelle bonification indiciaire (NBI) éventuelle.
-- Régimes RIFSEEP et CIA : application de la note de gestion `2022-23` pour les corps `TE` et `ATE` (IFSE mensuelle par grade, échelon et groupe, et barème CIA par poste et performance) et de la note de gestion `2025-08` pour les autres corps (IFSE annuelle par grade, groupe et type de service `Territorial` ou `National`, et CIA par niveau de corps). Le CIA est maintenu intégralement dès 80 % de quotité et proratisé uniquement en dessous de 80 %.
+- Régimes RIFSEEP et CIA : application de la note de gestion `2022-23` pour les corps `TE` et `ATE` (IFSE mensuelle par grade, échelon et groupe, compléments RIFSEEP étendus et barème CIA par poste et performance) et de la note de gestion `2025-08` pour les autres corps (IFSE annuelle par grade, groupe et type de service `Territorial` ou `National`, compléments RIFSEEP étendus et CIA par niveau de corps). Le CIA est maintenu intégralement dès 80 % de quotité et proratisé uniquement en dessous de 80 %.
 - CSG et CRDS : taux identique de 9,70 % appliqué sur 98,25 % du brut global.
 - Pension civile : retenue pour pension civile de 11,10 % assise exclusivement sur le traitement indiciaire brut et la NBI. Les primes et indemnités ne sont pas assujetties à la pension civile.
 - Retraite additionnelle de la fonction publique (RAFP) : cotisation salariale de 5,00 % prélevée sur le montant des primes, avec une assiette maximale plafonnée à 20 % du traitement indiciaire brut. Ce plafonnement de l'assiette indemnitaire constitue l'écart structurel de rémunération nette entre le régime contractuel et le régime titulaire à niveau de brut équivalent.
@@ -133,7 +136,7 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 
 - Fichier de configuration : le fichier `vGO/config.txt` permet de personnaliser le profil agent, le comparateur titulaire, les primes additionnelles (`PRIME=`) et le dossier source de téléchargement (`DOWNLOADS_DIR=`). Les bulletins consolidés sont stockés dans `fichiers_sources/` et le serveur local écoute automatiquement sur un port éphémère libre de `127.0.0.1` (jamais exposé sur le réseau).
 - Disponibilité réseau : l'actualisation de l'indice des prix depuis l'INSEE nécessite un accès à internet. En cas d'indisponibilité du réseau, le tableau de bord reste 100 % fonctionnel grâce aux bibliothèques embarquées et au cache IPC local.
-- Journal d'exécution : les étapes d'analyse des fichiers PDF et les anomalies éventuelles sont enregistrées dans le fichier `vGO/qse-qp_debug.log` (sans montants de salaire ni chemins nominatifs).
+- Journal d'exécution et cache local : les étapes d'analyse des fichiers PDF et les anomalies éventuelles sont enregistrées dans `vGO/qse-qp_debug.log` (sans montants de salaire ni chemins nominatifs). Le cache local `v2` (`vGO/cache_extractions.json`) ne conserve aucun texte brut ni donnée personnelle, et un bandeau discret signale dans l'interface toute rubrique ENSAP inconnue détectée.
 
 ### Limites connues
 
@@ -152,18 +155,24 @@ La simulation reconstruit le bulletin de paie sous statut de fonctionnaire titul
 ### Organisation du code source dans le répertoire vGO
 
 - `payroll.go` : fonctions de calcul des cotisations salariales contractuelles (barèmes sociaux et IRCANTEC A/B historisés), solveur unifié multi-corps FPE, gestion des temps partiels et application des barèmes de réforme QSE.
-- `referentiel.go` et `data/*.json` : chargement des trois référentiels JSON (`grilles_indiciaires.json`, `rifseep_ofb.json`, `qse_referentiel.json`) embarqués dans le binaire et surchargeables localement.
+- `referentiel.go` et `data/*.json` : chargement des quatre référentiels JSON (`grilles_indiciaires.json`, `rifseep_ofb.json`, `qse_referentiel.json`, `codes_ensap.json`) embarqués dans le binaire et surchargeables localement.
+- `assets/payroll.js` : miroir JavaScript du moteur de paie Go pour les simulations instantanées et le fonctionnement 100 % hors-ligne du tableau de bord.
 - `depassement.go` : calcul natif du « Jour du dépassement salarial » (jours fériés légaux français, jours ouvrés, dates calendaires et ouvrées sur l'année civile complète et les 12 mois glissants réels).
-- `pdf.go` : extraction de texte à partir des fichiers PDF, détection des rubriques de paie et normalisation des périodes.
+- `pdf.go` : parseur ENSAP v2 avec extraction des rubriques, réconciliation automatique contre `TOTAUX DU MOIS`, normalisation des périodes et cache v2 sans texte brut ni PII.
 - `server.go` : serveur HTTP local, routage des requêtes de l'interface et injection des données et référentiels JSON dans `template.html`.
 - `config.go` : lecture et écriture des paramètres du fichier `config.txt`.
 - `types.go` : définition des structures de données (bulletins, indices INSEE, paramètres de simulation).
 
 ### Commandes de test et de compilation
 
-- Lancement de la suite de tests unitaires :
+- Lancement de la suite de tests unitaires et du détecteur de courses :
   ```bash
-  cd vGO && go test -v
+  cd vGO && go vet ./... && go test -race -cover ./...
+  ```
+- Contrôle de parité Go ↔ JS (18 profils) et recette export PDF monopage A4 paysage (7 et 8 cartes) :
+  ```bash
+  ./scripts/test_parity.sh
+  python3 scripts/check_print_pdf.py
   ```
 - Exécution directe en mode développement :
   ```bash
@@ -185,4 +194,4 @@ Conformément au paragraphe 7b de la licence GNU GPL v3, toute copie, redistribu
 
 - Auteur : Aguirre MAURIN
 - Courriel : aguirre.maurin@murena.io
-- Texte intégral : consulter le fichier [LICENSE](LICENSE).
+- Texte intégral : consulter le fichier [LICENSE](LICENSE) et les notices tierces dans [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
