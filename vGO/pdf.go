@@ -14,7 +14,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,11 +30,20 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-var numRegex = regexp.MustCompile(`(?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?`)
-var tempsTravailRegex = regexp.MustCompile(`(?i)TEMPS\s+DE\s+TRAVAIL\s+(\d+(?:[.,]\d+)?)\s*H`)
-var tempsPartielPctRegex = regexp.MustCompile(`(?i)TEMPS\s+PARTIEL[^\n\r]{0,25}?(\d{2}(?:[.,]\d+)?)\s*%`)
+var (
+	numRegex              = regexp.MustCompile(`(?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?`)
+	tempsTravailRegex     = regexp.MustCompile(`(?i)TEMPS\s+DE\s+TRAVAIL\s+(\d+(?:[.,]\d+)?)\s*H`)
+	tempsPartielPctRegex  = regexp.MustCompile(`(?i)TEMPS\s+PARTIEL[^\n\r]{0,25}?(\d{2}(?:[.,]\d+)?)\s*%`)
+	rubricEuroRegex       = regexp.MustCompile(`^\s*(\d{6})\s+(.+?)\s+€\s+(.*)$`)
+	rubricFallbackRegex   = regexp.MustCompile(`^\s*(\d{6})\s+(.+?)\s+((?:-[ \x{00A0}\x{202F}]?)?\d+(?:[ \x{00A0}\x{202F}]\d{3})*[,\.]\d{2}-?)\s*$`)
+	netAPayerLineRegex    = regexp.MustCompile(`(?i)NET\s+[ÀA]\s+PAYER`)
+	dupParenSuffixRegex   = regexp.MustCompile(`\s*\(\d+\)\s*$`)
+	dupDashSuffixRegex    = regexp.MustCompile(`-\d+\s*$`)
+	pdfExtInsensitiveRe   = regexp.MustCompile(`(?i)\.pdf$`)
+)
 
 func snapQuotiteStatutaire(pct float64) float64 {
 	if pct <= 0 {
@@ -97,12 +109,34 @@ func resolveCachePath() string {
 
 func loadCache(cachePath string) *AppCache {
 	cache := &AppCache{
-		Files:    make(map[string]PDFCacheEntry),
-		InseeIPC: make(map[string]float64),
+		CacheVersion: CacheVersionCurrent,
+		Files:        make(map[string]PDFCacheEntry),
+		InseeIPC:     make(map[string]float64),
 	}
-	if data, err := os.ReadFile(cachePath); err == nil {
-		_ = json.Unmarshal(data, cache)
+	data, err := os.ReadFile(cachePath)
+	if err != nil {
+		return cache
 	}
+
+	var loaded AppCache
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		return cache
+	}
+	if loaded.InseeIPC != nil {
+		cache.InseeIPC = loaded.InseeIPC
+	}
+
+	hasLegacyText := bytes.Contains(data, []byte(`"text"`))
+	if loaded.CacheVersion < CacheVersionCurrent || hasLegacyText {
+		log.Printf("Cache v1 ou contenant du texte brut détecté (%s) : purge RGPD et migration vers le format v2 sans données personnelles.", filepath.Base(cachePath))
+		saveCache(cache, cachePath)
+		return cache
+	}
+
+	if loaded.Files != nil {
+		cache.Files = loaded.Files
+	}
+	cache.CacheVersion = CacheVersionCurrent
 	return cache
 }
 
@@ -110,28 +144,46 @@ func saveCache(cache *AppCache, cachePath string) {
 	if cache == nil {
 		return
 	}
+	cache.CacheVersion = CacheVersionCurrent
 	data, err := json.MarshalIndent(cache, "", "  ")
 	if err == nil {
 		_ = os.WriteFile(cachePath, data, 0600)
 	}
 }
 
-func getPDFText(filePath string, pdftotextPath string, cache *AppCache) (string, error) {
-	info, err := os.Stat(filePath)
+func fileSHA256(filePath string) (string, error) {
+	f, err := os.Open(filePath)
 	if err != nil {
 		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func getParsedBulletin(filePath string, pdftotextPath string, cache *AppCache) (*ParsedBulletin, error) {
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := fileSHA256(filePath)
+	if err != nil {
+		return nil, err
 	}
 	base := filepath.Base(filePath)
 	if cache != nil && cache.Files != nil {
 		if entry, ok := cache.Files[base]; ok {
-			if entry.Size == info.Size() && entry.ModTime.Equal(info.ModTime()) && len(entry.Text) > 0 {
-				return entry.Text, nil
+			if entry.SHA256 == hash && entry.Size == info.Size() && entry.ModTime.Equal(info.ModTime()) && entry.ParserVersion == ParserVersionCurrent && entry.Parsed != nil {
+				return entry.Parsed, nil
 			}
 		}
 	}
 
 	if pdftotextPath == "" {
-		return "", fmt.Errorf("pdftotext non disponible et fichier %s absent du cache", base)
+		return nil, fmt.Errorf("pdftotext non disponible et fichier %s absent du cache", base)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -139,99 +191,295 @@ func getPDFText(filePath string, pdftotextPath string, cache *AppCache) (string,
 	cmd := exec.CommandContext(ctx, pdftotextPath, "-layout", "--", filePath, "-")
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("erreur extraction pdftotext: %w", err)
+		return nil, fmt.Errorf("erreur extraction pdftotext: %w", err)
 	}
-	text := string(out)
+	parsed := extractParsedBulletinFromText(string(out))
 
 	if cache != nil {
 		if cache.Files == nil {
 			cache.Files = make(map[string]PDFCacheEntry)
 		}
 		cache.Files[base] = PDFCacheEntry{
-			Size:    info.Size(),
-			ModTime: info.ModTime(),
-			Text:    text,
+			SHA256:        hash,
+			Size:          info.Size(),
+			ModTime:       info.ModTime(),
+			ParserVersion: ParserVersionCurrent,
+			Parsed:        parsed,
 		}
 	}
-	return text, nil
+	return parsed, nil
 }
 
-func getValueForCode(text string, code string, nextCode string, window int) *float64 {
-	pos := strings.Index(text, code)
-	if pos == -1 {
-		return nil
-	}
-
-	start := pos + len(code)
-	end := start + window
-	if end > len(text) {
-		end = len(text)
-	}
-	sub := text[start:end]
-
-	if nextCode != "" {
-		nextPos := strings.Index(sub, nextCode)
-		if nextPos != -1 {
-			sub = sub[:nextPos]
-		}
-	}
-
-	matches := numRegex.FindAllString(sub, -1)
-	if len(matches) == 0 {
-		return nil
-	}
-
-	val, err := parseFrenchAmount(matches[0])
-	if err != nil {
-		return nil
-	}
-	return &val
+type columnBounds struct {
+	calibrated     bool
+	payerEnd       int
+	deduireEnd     int
+	patronalEnd    int
 }
 
-func getSumForCode(text string, code string, window int) *float64 {
-	var total float64
-	found := false
-	offset := 0
+func detectColumnBounds(lines []string) (columnBounds, float64, float64, float64) {
+	var headerBounds columnBounds
+	var totauxBounds columnBounds
+	var totBrut, totRet, totPat float64
 
-	for {
-		pos := strings.Index(text[offset:], code)
-		if pos == -1 {
-			break
-		}
-		absPos := offset + pos
-		start := absPos + len(code)
-		end := start + window
-		if end > len(text) {
-			end = len(text)
-		}
-		sub := text[start:end]
-
-		matches := numRegex.FindAllString(sub, -1)
-		if len(matches) > 0 {
-			if val, err := parseFrenchAmount(matches[0]); err == nil {
-				total += val
-				found = true
+	for _, line := range lines {
+		upper := strings.ToUpper(line)
+		if !headerBounds.calibrated && strings.Contains(upper, "PAYER") && (strings.Contains(upper, "DÉDUIRE") || strings.Contains(upper, "DEDUIRE")) {
+			idxPayer := strings.Index(upper, "PAYER")
+			idxDeduire := strings.Index(upper, "DÉDUIRE")
+			if idxDeduire < 0 {
+				idxDeduire = strings.Index(upper, "DEDUIRE")
+			}
+			if idxPayer >= 0 && idxDeduire > idxPayer {
+				headerBounds.payerEnd = utf8.RuneCountInString(upper[:idxPayer+len("PAYER")])
+				dedLen := len("DÉDUIRE")
+				if !strings.Contains(upper, "DÉDUIRE") {
+					dedLen = len("DEDUIRE")
+				}
+				headerBounds.deduireEnd = utf8.RuneCountInString(upper[:idxDeduire+dedLen])
+				if idxInfo := strings.Index(upper, "INFORMATION"); idxInfo > idxDeduire {
+					headerBounds.patronalEnd = utf8.RuneCountInString(upper[:idxInfo+len("INFORMATION")])
+				} else if idxPat := strings.Index(upper, "PATRONALE"); idxPat > idxDeduire {
+					headerBounds.patronalEnd = utf8.RuneCountInString(upper[:idxPat+len("PATRONALE")])
+				} else {
+					headerBounds.patronalEnd = headerBounds.deduireEnd + 26
+				}
+				headerBounds.calibrated = true
 			}
 		}
-		offset = absPos + len(code)
-		if offset >= len(text) {
-			break
+
+		if idxTot := strings.Index(upper, "TOTAUX DU MOIS"); idxTot >= 0 {
+			afterByte := idxTot + len("TOTAUX DU MOIS")
+			sub := line[afterByte:]
+			locs := numRegex.FindAllStringIndex(sub, -1)
+			if len(locs) >= 1 {
+				if v, err := parseFrenchAmount(sub[locs[0][0]:locs[0][1]]); err == nil {
+					totBrut = v
+				}
+				totauxBounds.payerEnd = utf8.RuneCountInString(line[:afterByte+locs[0][1]])
+			}
+			if len(locs) >= 2 {
+				if v, err := parseFrenchAmount(sub[locs[1][0]:locs[1][1]]); err == nil {
+					totRet = v
+				}
+				totauxBounds.deduireEnd = utf8.RuneCountInString(line[:afterByte+locs[1][1]])
+				totauxBounds.calibrated = true
+			}
+			if len(locs) >= 3 {
+				if v, err := parseFrenchAmount(sub[locs[2][0]:locs[2][1]]); err == nil {
+					totPat = v
+				}
+				totauxBounds.patronalEnd = utf8.RuneCountInString(line[:afterByte+locs[2][1]])
+			} else if totauxBounds.calibrated {
+				totauxBounds.patronalEnd = totauxBounds.deduireEnd + 26
+			}
 		}
 	}
 
-	if !found {
-		return nil
+	if totauxBounds.calibrated {
+		return totauxBounds, totBrut, totRet, totPat
 	}
-	return &total
+	return headerBounds, totBrut, totRet, totPat
+}
+
+func classifyColumn(code string, amountEndRune int, euroRune int, bounds columnBounds) string {
+	if bounds.calibrated && amountEndRune > 0 {
+		dPayer := math.Abs(float64(amountEndRune - bounds.payerEnd))
+		dDeduire := math.Abs(float64(amountEndRune - bounds.deduireEnd))
+		patTarget := bounds.patronalEnd
+		if patTarget <= bounds.deduireEnd {
+			patTarget = bounds.deduireEnd + 26
+		}
+		dPatronal := math.Abs(float64(amountEndRune - patTarget))
+		if dPayer <= dDeduire && dPayer <= dPatronal {
+			return "payer"
+		}
+		if dDeduire <= dPatronal {
+			return "deduire"
+		}
+		return "patronale"
+	}
+
+	if euroRune >= 0 && amountEndRune > euroRune {
+		rel := amountEndRune - euroRune
+		if rel >= 55 {
+			return "patronale"
+		}
+		if rel >= 30 {
+			return "deduire"
+		}
+	}
+
+	// Repli sur codes intrinsèquement retenues / patronaux si la ligne synthétique n'a pas d'alignement colonnes
+	switch code {
+	case "720376", "720377", "720378", "720379", "558000", "401110", "401210", "401310", "401510", "402110", "501010", "501020":
+		return "deduire"
+	case "720380":
+		return "patronale"
+	}
+	return "payer"
+}
+
+func extractParsedBulletinFromText(text string) *ParsedBulletin {
+	if len(strings.TrimSpace(text)) < 50 {
+		return &ParsedBulletin{TexteIllisible: true}
+	}
+
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	bounds, totBrut, totRet, totPat := detectColumnBounds(lines)
+
+	parsed := &ParsedBulletin{
+		TotalBrutBulletin:     round(totBrut),
+		TotalRetenuesBulletin: round(totRet),
+		TotalPatronalBulletin: round(totPat),
+		QuotiteDetectee:       detectQuotiteFromText(text),
+	}
+
+	for _, line := range lines {
+		upper := strings.ToUpper(line)
+
+		if loc := netAPayerLineRegex.FindStringIndex(line); loc != nil && !strings.Contains(upper, "AVANT IMP") {
+			sub := line[loc[1]:]
+			if m := numRegex.FindString(sub); m != "" {
+				if val, err := parseFrenchAmount(m); err == nil {
+					v := round(val)
+					parsed.NetPaye = &v
+				}
+			}
+		}
+
+		if m := rubricEuroRegex.FindStringSubmatch(line); len(m) == 4 {
+			code := m[1]
+			libelle := strings.TrimSpace(m[2])
+			rest := m[3]
+			if numLoc := numRegex.FindStringIndex(rest); numLoc != nil {
+				if val, err := parseFrenchAmount(rest[numLoc[0]:numLoc[1]]); err == nil {
+					euroByte := strings.Index(line, "€")
+					euroRune := utf8.RuneCountInString(line[:euroByte])
+					restOffset := len(line) - len(rest)
+					amountEndRune := utf8.RuneCountInString(line[:restOffset+numLoc[1]])
+					col := classifyColumn(code, amountEndRune, euroRune, bounds)
+					valR := round(val)
+					parsed.Rubriques = append(parsed.Rubriques, ParsedRubrique{
+						Code:    code,
+						Libelle: libelle,
+						Colonne: col,
+						Montant: valR,
+					})
+					switch code {
+					case "011100":
+						v := valR
+						parsed.NetAvantImpot = &v
+					case "011300":
+						v := valR
+						parsed.NetSocial = &v
+					case "558000":
+						v := valR
+						parsed.ImpotSource = &v
+					}
+				}
+			}
+			continue
+		}
+
+		if idx := rubricFallbackRegex.FindStringSubmatchIndex(line); len(idx) == 8 {
+			code := line[idx[2]:idx[3]]
+			libelle := strings.TrimSpace(line[idx[4]:idx[5]])
+			rawAmt := line[idx[6]:idx[7]]
+			if val, err := parseFrenchAmount(rawAmt); err == nil {
+				amountEndRune := utf8.RuneCountInString(line[:idx[7]])
+				col := classifyColumn(code, amountEndRune, -1, bounds)
+				valR := round(val)
+				parsed.Rubriques = append(parsed.Rubriques, ParsedRubrique{
+					Code:    code,
+					Libelle: libelle,
+					Colonne: col,
+					Montant: valR,
+				})
+				switch code {
+				case "011100":
+					v := valR
+					parsed.NetAvantImpot = &v
+				case "011300":
+					v := valR
+					parsed.NetSocial = &v
+				case "558000":
+					v := valR
+					parsed.ImpotSource = &v
+				}
+			}
+			continue
+		}
+
+		// Ligne récapitulative ENSAP sans code à 6 chiffres : * RAPPELS : VOIR DÉCOMPTE  RAPPEL SUR REMUN. PRINC.  €  <montant>  €  €
+		if idxRappel := strings.Index(upper, "RAPPEL SUR REMUN"); idxRappel >= 0 {
+			sub := line[idxRappel:]
+			if posEuro1 := strings.Index(sub, "€"); posEuro1 >= 0 {
+				afterEuro1 := sub[posEuro1+len("€"):]
+				if posEuro2 := strings.Index(afterEuro1, "€"); posEuro2 >= 0 {
+					afterEuro1 = afterEuro1[:posEuro2]
+				}
+				if m := numRegex.FindString(afterEuro1); m != "" {
+					if val, err := parseFrenchAmount(m); err == nil {
+						parsed.Rubriques = append(parsed.Rubriques, ParsedRubrique{
+							Code:    "RAPPEL_REMUN_PRINC",
+							Libelle: "RAPPEL SUR REMUN. PRINC.",
+							Colonne: "payer",
+							Montant: round(val),
+						})
+					}
+				}
+			}
+		}
+	}
+
+	return parsed
+}
+
+func cleanMonthName(raw string) string {
+	s := pdfExtInsensitiveRe.ReplaceAllString(strings.TrimSpace(raw), "")
+	for {
+		next := dupParenSuffixRegex.ReplaceAllString(s, "")
+		next = dupDashSuffixRegex.ReplaceAllString(next, "")
+		next = strings.TrimSpace(next)
+		if next == s {
+			break
+		}
+		s = next
+	}
+	return strings.ToUpper(s)
+}
+
+func sumRubriquesByCode(rubriques []ParsedRubrique, code string) (float64, bool) {
+	var total float64
+	found := false
+	for _, r := range rubriques {
+		if r.Code == code {
+			total += r.Montant
+			found = true
+		}
+	}
+	return total, found
 }
 
 func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath string) *DashboardData {
-	text, err := getPDFText(filePath, pdftotextPath, cache)
+	parsed, err := getParsedBulletin(filePath, pdftotextPath, cache)
 	if err != nil {
-		log.Printf("Erreur d'extraction sur %s: %v", filePath, err)
+		log.Printf("Erreur d'extraction sur %s: %v", filepath.Base(filePath), err)
 		return nil
 	}
+	return buildDashboardDataFromParsed(parsed, filePath, config)
+}
 
+func parsePDFText(text string, filePath string, config AppConfig) *DashboardData {
+	parsed := extractParsedBulletinFromText(text)
+	return buildDashboardDataFromParsed(parsed, filePath, config)
+}
+
+func buildDashboardDataFromParsed(parsed *ParsedBulletin, filePath string, config AppConfig) *DashboardData {
+	if parsed == nil {
+		return nil
+	}
 	basename := filepath.Base(filePath)
 	parts := strings.Split(basename, "_")
 	if len(parts) < 4 {
@@ -242,48 +490,40 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	monthNum := parts[1]
 	dateKey := fmt.Sprintf("%s-%s", year, monthNum)
 
-	monthName := strings.Split(parts[3], ".")[0]
-	monthYear := fmt.Sprintf("%s %s", strings.ToUpper(monthName), year)
+	monthName := cleanMonthName(parts[3])
+	monthYear := fmt.Sprintf("%s %s", monthName, year)
 
-	traitementBrut := getSumForCode(text, "101000", 150)
-	if traitementBrut == nil {
-		traitementBrut = getSumForCode(text, "211000", 150)
+	if parsed.TexteIllisible {
+		log.Printf("Alerte: PDF scanné ou illisible (%s)", basename)
+		return &DashboardData{
+			Date:             dateKey,
+			MonthYear:        monthYear,
+			QuotiteAppliquee: ResolveQuotiteMois(0, config),
+			NoteAlerte:       "PDF scanné ou illisible (aucun texte exploitable détecté)",
+		}
 	}
-	if traitementBrut == nil {
-		traitementBrut = getSumForCode(text, "211100", 150)
-	}
-	if traitementBrut == nil {
-		traitementBrut = getSumForCode(text, "200000", 150)
-	}
+
+	codesCfg := GetCodesENSAP()
+	cat := codesCfg.Categories
+
 	var tBrut float64
-	if traitementBrut != nil {
-		tBrut = *traitementBrut
+	traitementCodes := cat["traitement_brut"]
+	if len(traitementCodes) == 0 {
+		traitementCodes = []string{"101000", "211000", "211100", "200000"}
+	}
+	for _, code := range traitementCodes {
+		if sum, ok := sumRubriquesByCode(parsed.Rubriques, code); ok {
+			tBrut = sum
+			break
+		}
 	}
 
-	netAvant := getValueForCode(text, "011100", "011300", 300)
-	netSocial := getValueForCode(text, "011300", "558000", 300)
-
-	impot := getValueForCode(text, "558000", "", 300)
+	netAvant := parsed.NetAvantImpot
+	netSocial := parsed.NetSocial
+	impot := parsed.ImpotSource
 	impotVal := parseFloatSafe(impot)
 
-	var netPaye *float64
-	pos := strings.Index(strings.ToUpper(text), "NET À PAYER")
-	if pos != -1 {
-		runeIdx := len([]rune(text[:pos]))
-		textRunes := []rune(text)
-		endIdx := runeIdx + 150
-		if endIdx > len(textRunes) {
-			endIdx = len(textRunes)
-		}
-		subStr := string(textRunes[runeIdx:endIdx])
-		match := numRegex.FindString(subStr)
-		if match != "" {
-			if val, err := parseFrenchAmount(match); err == nil {
-				netPaye = &val
-			}
-		}
-	}
-
+	netPaye := parsed.NetPaye
 	if netPaye == nil {
 		if netAvant != nil {
 			np := *netAvant - impotVal
@@ -294,8 +534,8 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		}
 	}
 
-	sft := parseFloatSafe(getSumForCode(text, "104000", 150))
-	acompte := parseFloatSafe(getSumForCode(text, "800011", 150))
+	sft, _ := sumRubriquesByCode(parsed.Rubriques, "104000")
+	acompte, _ := sumRubriquesByCode(parsed.Rubriques, "800011")
 
 	netPayeAjuste := *netPaye
 	if config.AjusterAcompte {
@@ -318,65 +558,127 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 	var mutuelleEmployeur float64
 
 	seenCodes := make(map[string]bool)
+	for _, c := range traitementCodes {
+		seenCodes[c] = true
+	}
+	for _, c := range []string{"104000", "800011", "011100", "011300", "558000"} {
+		seenCodes[c] = true
+	}
+	for _, k := range []string{"sft", "acompte", "net_avant_impot", "net_social", "impot_source"} {
+		for _, c := range cat[k] {
+			seenCodes[c] = true
+		}
+	}
 
 	// Rubriques CSG / PSC 2026 / Mutuelle obligatoire ALAN : extraites séparément sans double comptage
-	if val := getSumForCode(text, "202209", 150); val != nil {
-		indCompCsg = *val
+	indCsgCodes := cat["ind_comp_csg"]
+	if len(indCsgCodes) == 0 {
+		indCsgCodes = []string{"202209"}
 	}
-	seenCodes["202209"] = true
-	if val := getSumForCode(text, "202483", 150); val != nil {
-		participationPscOptions = *val
+	for _, c := range indCsgCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			indCompCsg += val
+		}
+		seenCodes[c] = true
 	}
-	seenCodes["202483"] = true
-	for _, codeMut := range []string{"720376", "720377", "720378", "720379"} {
-		if val := getSumForCode(text, codeMut, 220); val != nil {
-			mutuelleSalariale += *val
+
+	pscOptCodes := cat["participation_psc_options"]
+	if len(pscOptCodes) == 0 {
+		pscOptCodes = []string{"202483"}
+	}
+	for _, c := range pscOptCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			participationPscOptions += val
+		}
+		seenCodes[c] = true
+	}
+
+	mutSalCodes := cat["mutuelle_salariale"]
+	if len(mutSalCodes) == 0 {
+		mutSalCodes = []string{"720376", "720377", "720378", "720379"}
+	}
+	for _, codeMut := range mutSalCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, codeMut); ok {
+			mutuelleSalariale += val
 		}
 		seenCodes[codeMut] = true
 	}
 	mutuelleSalariale = round(mutuelleSalariale)
-	if val := getSumForCode(text, "720380", 220); val != nil {
-		mutuelleEmployeur = round(*val)
+
+	mutEmpCodes := cat["mutuelle_employeur"]
+	if len(mutEmpCodes) == 0 {
+		mutEmpCodes = []string{"720380"}
 	}
-	seenCodes["720380"] = true
+	for _, c := range mutEmpCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			mutuelleEmployeur += val
+		}
+		seenCodes[c] = true
+	}
+	mutuelleEmployeur = round(mutuelleEmployeur)
 
 	// 1. Remboursements de frais exonérés de cotisations sociales (brut = net)
-	// Code 200042 : Forfait télétravail
-	if val := getSumForCode(text, "200042", 150); val != nil {
-		fraisExoneresBrut += *val
-		seenCodes["200042"] = true
+	fraisCodes := cat["frais_exoneres"]
+	if len(fraisCodes) == 0 {
+		fraisCodes = []string{"200042"}
+	}
+	for _, c := range fraisCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			fraisExoneresBrut += val
+		}
+		seenCodes[c] = true
 	}
 
 	// 2. Primes statutaires identifiées explicitement
-	if val := getSumForCode(text, "202468", 150); val != nil {
-		isrFixe = *val
-		totalPrimesSoumisesBrut += *val
-		seenCodes["202468"] = true
+	isrFixeCodes := cat["isr_fixe"]
+	if len(isrFixeCodes) == 0 {
+		isrFixeCodes = []string{"202468"}
 	}
-	if val := getSumForCode(text, "202470", 150); val != nil {
-		isrResults = *val
-		totalPrimesSoumisesBrut += *val
-		seenCodes["202470"] = true
+	for _, c := range isrFixeCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			isrFixe += val
+			totalPrimesSoumisesBrut += val
+		}
+		seenCodes[c] = true
+	}
+
+	isrResCodes := cat["isr_resultats"]
+	if len(isrResCodes) == 0 {
+		isrResCodes = []string{"202470"}
+	}
+	for _, c := range isrResCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, c); ok {
+			isrResults += val
+			totalPrimesSoumisesBrut += val
+		}
+		seenCodes[c] = true
 	}
 
 	// 3. Éléments ponctuels soumis à cotisations sociales (hors rémunération statutaire récurrente)
-	// Code 201670 : Vacation formation / recrutement ; Code 201872 : Indemnité d'astreinte
-	for _, codePonctuel := range []string{"201670", "201872"} {
-		if val := getSumForCode(text, codePonctuel, 150); val != nil {
-			totalPrimesSoumisesBrut += *val
-			totalPonctuelSoumisBrut += *val
-			seenCodes[codePonctuel] = true
-		}
+	ponctuelCodes := cat["ponctuels_soumis"]
+	if len(ponctuelCodes) == 0 {
+		ponctuelCodes = []string{"201670", "201872"}
 	}
+	for _, codePonctuel := range ponctuelCodes {
+		if val, ok := sumRubriquesByCode(parsed.Rubriques, codePonctuel); ok {
+			totalPrimesSoumisesBrut += val
+			totalPonctuelSoumisBrut += val
+		}
+		seenCodes[codePonctuel] = true
+	}
+	if val, ok := sumRubriquesByCode(parsed.Rubriques, "RAPPEL_REMUN_PRINC"); ok {
+		totalPrimesSoumisesBrut += val
+		totalPonctuelSoumisBrut += val
+	}
+	seenCodes["RAPPEL_REMUN_PRINC"] = true
 
 	// 4. Autres primes déclarées dans config.txt (sans double comptage)
 	for _, prime := range config.Primes {
 		if prime.Code == "800011" || seenCodes[prime.Code] {
 			continue
 		}
-		if val := getSumForCode(text, prime.Code, 150); val != nil {
-			valFloat := *val
-			seenCodes[prime.Code] = true
+		seenCodes[prime.Code] = true
+		if valFloat, ok := sumRubriquesByCode(parsed.Rubriques, prime.Code); ok {
 			if prime.NetRate >= 0.999 {
 				fraisExoneresBrut += valFloat
 			} else {
@@ -394,10 +696,25 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		}
 	}
 
+	// 5. Réconciliation : toute rubrique non répertoriée en colonne "À payer" est recensée
+	// dans RubriquesInconnues et ajoutée aux primes afin que BrutTotal concorde avec TotalBrutBulletin.
+	var rubriquesInconnues []RubriqueInconnue
+	for _, r := range parsed.Rubriques {
+		if seenCodes[r.Code] || r.Colonne != "payer" || r.Montant == 0 {
+			continue
+		}
+		rubriquesInconnues = append(rubriquesInconnues, RubriqueInconnue{
+			Code:    r.Code,
+			Libelle: r.Libelle,
+			Montant: round(r.Montant),
+		})
+		totalPrimesSoumisesBrut += r.Montant
+	}
+
 	annee := extractYear(dateKey)
 	bareme := GetBaremeSocial(annee)
 
-	quotiteDetectee := detectQuotiteFromText(text)
+	quotiteDetectee := parsed.QuotiteDetectee
 	quotiteMois := ResolveQuotiteMois(quotiteDetectee, config)
 
 	brutTotal := round(tBrut + sft + totalPrimesSoumisesBrut + indCompCsg + participationPscOptions + fraisExoneresBrut)
@@ -541,6 +858,9 @@ func parsePDF(filePath string, config AppConfig, cache *AppCache, pdftotextPath 
 		ImpactNetPscAlan:        round(impactNetPscAlan),
 		QuotiteDetectee:         quotiteDetectee,
 		QuotiteAppliquee:        quotiteMois,
+		TotalBrutBulletin:       round(parsed.TotalBrutBulletin),
+		TotalRetenuesBulletin:   round(parsed.TotalRetenuesBulletin),
+		RubriquesInconnues:      rubriquesInconnues,
 		PrimesPonctuelles:       round(totalPonctuelSoumisBrut),
 		PrimesPonctuellesNet:    round(ponctuelSoumisNet),
 		BrutTotal:               brutTotal,
@@ -616,9 +936,9 @@ func moveFile(src, dst string) error {
 }
 
 func normalizePDFName(name string) string {
-	stdRegex := regexp.MustCompile(`^(\d{4})_(\d{2})_BP_([A-Za-z0-9àâäéèêëîïôöùûüç-]+)\.pdf$`)
+	stdRegex := regexp.MustCompile(`(?i)^(\d{4})_(\d{2})_BP_([A-Za-z0-9àâäéèêëîïôöùûüç\s()-]+)\.pdf$`)
 	if stdRegex.MatchString(name) {
-		return name
+		return pdfExtInsensitiveRe.ReplaceAllString(name, ".pdf")
 	}
 
 	monthNames := map[string]string{
@@ -627,7 +947,7 @@ func normalizePDFName(name string) string {
 		"09": "septembre", "10": "octobre", "11": "novembre", "12": "decembre",
 	}
 
-	ensapRegex := regexp.MustCompile(`^BP[_-](\d{4})(\d{2})[_A-Za-z0-9-]*\.pdf$`)
+	ensapRegex := regexp.MustCompile(`(?i)^BP[_-](\d{4})(\d{2})[_A-Za-z0-9\s()-]*\.pdf$`)
 	if matches := ensapRegex.FindStringSubmatch(name); len(matches) == 3 {
 		year := matches[1]
 		month := matches[2]

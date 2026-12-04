@@ -3238,13 +3238,16 @@
                 const hasMutuelle = ((d.mutuelle_salariale || 0) > 0 || (d.mutuelle_employeur || 0) > 0 || (d.impact_net_psc_alan || 0) !== 0);
                 const mutuelleTitle = escapeHTML(`Mutuelle PSC/ALAN — Salariale: ${(d.mutuelle_salariale || 0).toFixed(2)} € | Employeur: ${(d.mutuelle_employeur || 0).toFixed(2)} € | Options PSC: ${(d.participation_psc_options || 0).toFixed(2)} € | Impact net: ${(d.impact_net_psc_alan || 0).toFixed(2)} €`);
                 const mutuelleBadge = hasMutuelle ? `<br><span style="font-size:0.72rem; color:#0f766e; background:rgba(15,118,110,0.12); padding:1px 5px; border-radius:4px; font-weight:normal;" title="${mutuelleTitle}">🏥 Mutuelle PSC / ALAN (-${(d.impact_net_psc_alan || 0).toFixed(2)} € net)</span>` : '';
+                const unknownRubs = Array.isArray(d.rubriques_inconnues) ? d.rubriques_inconnues : [];
+                const unknownTitle = unknownRubs.length > 0 ? escapeHTML(unknownRubs.map(r => `${r.code} (${r.libelle}) : ${Number(r.montant || 0).toFixed(2)} €`).join(' | ')) : '';
+                const unknownBadge = unknownRubs.length > 0 ? `<br><span style="font-size:0.72rem; color:#b45309; background:rgba(217,119,6,0.14); padding:1px 5px; border-radius:4px; font-weight:normal;" title="${unknownTitle}">🧩 ${unknownRubs.length} rubrique(s) ENSAP non répertoriée(s)</span>` : '';
 
                 tr.innerHTML = `
                 <td class="bold">${escapeHTML(d.month_year)} ${quotiteBadge} ${maskedBadge}</td>
                 <td>${d.traitement_brut > 0 ? d.traitement_brut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.net_social ? d.net_social.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
                 <td>${d.impot_source > 0 ? d.impot_source.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : '-'}</td>
-                <td class="bold">${getSalary(d).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}${mutuelleBadge}${corrBadge}</td>
+                <td class="bold">${getSalary(d).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}${mutuelleBadge}${unknownBadge}${corrBadge}</td>
                 <td>${d.simulated_brut_base_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>
                 <td title="${teDetailsTitle}">${d.simulated_indemnitaire_te.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} <span style="font-size:0.75rem; color:var(--text-secondary); cursor:help;">ℹ️</span>${alerteBadge}</td>
                 <td>${d.smic_net.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</td>

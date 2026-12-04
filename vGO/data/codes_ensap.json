@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "description": "Table des codes rubriques ENSAP reconnus par QSE-qp",
+  "categories": {
+    "traitement_brut": ["101000", "211000", "211100", "200000"],
+    "sft": ["104000"],
+    "ind_comp_csg": ["202209"],
+    "isr_fixe": ["202468"],
+    "isr_resultats": ["202470"],
+    "frais_exoneres": ["200042", "202354"],
+    "ponctuels_soumis": ["201670", "201872"],
+    "participation_psc_options": ["202483"],
+    "mutuelle_salariale": ["720376", "720377", "720378", "720379"],
+    "mutuelle_employeur": ["720380"],
+    "acompte": ["800011"],
+    "net_avant_impot": ["011100"],
+    "net_social": ["011300"],
+    "impot_source": ["558000"]
+  }
+}

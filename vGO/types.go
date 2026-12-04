@@ -17,6 +17,11 @@ import (
 	"time"
 )
 
+const (
+	CacheVersionCurrent  = 2
+	ParserVersionCurrent = 3
+)
+
 type PrimeConfig struct {
 	Code        string  `json:"code"`
 	Name        string  `json:"name"`
@@ -86,8 +91,11 @@ type DashboardData struct {
 	MutuelleSalariale       float64  `json:"mutuelle_salariale"`
 	MutuelleEmployeur       float64  `json:"mutuelle_employeur"`
 	ImpactNetPscAlan        float64  `json:"impact_net_psc_alan"`
-	QuotiteDetectee         float64  `json:"quotite_detectee,omitempty"`
-	QuotiteAppliquee        float64  `json:"quotite_appliquee"`
+	QuotiteDetectee         float64            `json:"quotite_detectee,omitempty"`
+	QuotiteAppliquee        float64            `json:"quotite_appliquee"`
+	TotalBrutBulletin       float64            `json:"total_brut_bulletin,omitempty"`
+	TotalRetenuesBulletin   float64            `json:"total_retenues_bulletin,omitempty"`
+	RubriquesInconnues      []RubriqueInconnue `json:"rubriques_inconnues,omitempty"`
 	PrimesPonctuelles       float64  `json:"primes_ponctuelles"`
 	PrimesPonctuellesNet    float64  `json:"primes_ponctuelles_net"`
 	BrutTotal               float64  `json:"brut_total"`
@@ -238,13 +246,42 @@ type ReformeBaremeItem struct {
 	PrimeRisque  float64 `json:"prime_risque"`
 }
 
+type RubriqueInconnue struct {
+	Code    string  `json:"code"`
+	Libelle string  `json:"libelle"`
+	Montant float64 `json:"montant"`
+}
+
+type ParsedRubrique struct {
+	Code    string  `json:"code"`
+	Libelle string  `json:"libelle"`
+	Colonne string  `json:"colonne"`
+	Montant float64 `json:"montant"`
+}
+
+type ParsedBulletin struct {
+	Rubriques             []ParsedRubrique `json:"rubriques"`
+	TotalBrutBulletin     float64          `json:"total_brut_bulletin"`
+	TotalRetenuesBulletin float64          `json:"total_retenues_bulletin"`
+	TotalPatronalBulletin float64          `json:"total_patronal_bulletin"`
+	NetAvantImpot         *float64         `json:"net_avant_impot,omitempty"`
+	NetSocial             *float64         `json:"net_social,omitempty"`
+	ImpotSource           *float64         `json:"impot_source,omitempty"`
+	NetPaye               *float64         `json:"net_paye,omitempty"`
+	QuotiteDetectee       float64          `json:"quotite_detectee,omitempty"`
+	TexteIllisible        bool             `json:"texte_illisible,omitempty"`
+}
+
 type PDFCacheEntry struct {
-	Size    int64     `json:"size"`
-	ModTime time.Time `json:"mod_time"`
-	Text    string    `json:"text"`
+	SHA256        string          `json:"sha256"`
+	Size          int64           `json:"size"`
+	ModTime       time.Time       `json:"mod_time"`
+	ParserVersion int             `json:"parser_version"`
+	Parsed        *ParsedBulletin `json:"parsed"`
 }
 
 type AppCache struct {
-	Files    map[string]PDFCacheEntry `json:"files"`
-	InseeIPC map[string]float64       `json:"insee_ipc"`
+	CacheVersion int                      `json:"cache_version"`
+	Files        map[string]PDFCacheEntry `json:"files"`
+	InseeIPC     map[string]float64       `json:"insee_ipc"`
 }

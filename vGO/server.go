@@ -721,10 +721,12 @@ func loadAllPDFs(pdfDir string, config AppConfig) []*DashboardData {
 
 	latestFiles := make(map[string]string)
 	latestTimes := make(map[string]time.Time)
+	latestHashes := make(map[string]string)
 
 	for _, f := range files {
 		if !f.IsDir() {
-			matched, _ := filepath.Match("[0-9][0-9][0-9][0-9]_[0-9][0-9]_*.pdf", f.Name())
+			lowerName := strings.ToLower(f.Name())
+			matched, _ := filepath.Match("[0-9][0-9][0-9][0-9]_[0-9][0-9]_*.pdf", lowerName)
 			if matched {
 				prefix := f.Name()[:7]
 				filePath := filepath.Join(pdfDir, f.Name())
@@ -732,9 +734,29 @@ func loadAllPDFs(pdfDir string, config AppConfig) []*DashboardData {
 				if err != nil {
 					continue
 				}
-				if currentLatest, exists := latestTimes[prefix]; !exists || info.ModTime().After(currentLatest) {
+				hash, err := fileSHA256(filePath)
+				if err != nil {
+					continue
+				}
+				prevPath, exists := latestFiles[prefix]
+				if !exists {
 					latestTimes[prefix] = info.ModTime()
 					latestFiles[prefix] = filePath
+					latestHashes[prefix] = hash
+					continue
+				}
+				if hash == latestHashes[prefix] {
+					// Doublon binaire strictement identique : ignoré silencieusement
+					continue
+				}
+				// Collision de contenu différent sur le même mois : on retient le plus récent et on journalise sans chemin nominatif
+				if info.ModTime().After(latestTimes[prefix]) {
+					log.Printf("Collision PDF (%s) : %s remplace %s (empreintes SHA-256 différentes)", prefix, filepath.Base(filePath), filepath.Base(prevPath))
+					latestTimes[prefix] = info.ModTime()
+					latestFiles[prefix] = filePath
+					latestHashes[prefix] = hash
+				} else {
+					log.Printf("Collision PDF (%s) : %s conservé face à %s (empreintes SHA-256 différentes)", prefix, filepath.Base(prevPath), filepath.Base(filePath))
 				}
 			}
 		}

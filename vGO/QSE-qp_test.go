@@ -202,11 +202,17 @@ func TestCacheSaveAndLoad(t *testing.T) {
 	defer os.Remove(tmpCache)
 
 	cache := &AppCache{
+		CacheVersion: CacheVersionCurrent,
 		Files: map[string]PDFCacheEntry{
 			"test.pdf": {
-				Size:    1024,
-				ModTime: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC),
-				Text:    "EXTRAIT TEST",
+				SHA256:        "deadbeef",
+				Size:          1024,
+				ModTime:       time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC),
+				ParserVersion: ParserVersionCurrent,
+				Parsed: &ParsedBulletin{
+					TotalBrutBulletin: 2500.00,
+					QuotiteDetectee:   100.0,
+				},
 			},
 		},
 		InseeIPC: map[string]float64{
@@ -217,11 +223,11 @@ func TestCacheSaveAndLoad(t *testing.T) {
 	saveCache(cache, tmpCache)
 	loaded := loadCache(tmpCache)
 
-	if loaded == nil || len(loaded.Files) != 1 {
-		t.Fatalf("Cache non rechargé correctement")
+	if loaded == nil || len(loaded.Files) != 1 || loaded.CacheVersion != CacheVersionCurrent {
+		t.Fatalf("Cache v2 non rechargé correctement")
 	}
-	if loaded.Files["test.pdf"].Text != "EXTRAIT TEST" {
-		t.Errorf("Texte attendu 'EXTRAIT TEST', obtenu '%s'", loaded.Files["test.pdf"].Text)
+	if loaded.Files["test.pdf"].Parsed == nil || loaded.Files["test.pdf"].Parsed.TotalBrutBulletin != 2500.00 {
+		t.Errorf("Parsed.TotalBrutBulletin attendu 2500.00, obtenu %+v", loaded.Files["test.pdf"].Parsed)
 	}
 	if loaded.InseeIPC["2026-01"] != 105.5 {
 		t.Errorf("IPC attendu 105.5, obtenu %f", loaded.InseeIPC["2026-01"])
@@ -338,16 +344,19 @@ func TestNetRecurrentSymetriqueEtFixe(t *testing.T) {
 	}
 
 	tmpDir := t.TempDir()
-	cache := &AppCache{Files: map[string]PDFCacheEntry{}}
+	cache := &AppCache{CacheVersion: CacheVersionCurrent, Files: map[string]PDFCacheEntry{}}
 
 	// Bulletin 1 : janvier 2025 avec forfait télétravail 14.40 € (exonéré 1:1)
 	fJan := filepath.Join(tmpDir, "2025_01_BP_janvier.pdf")
 	_ = os.WriteFile(fJan, []byte("dummy"), 0644)
 	infoJan, _ := os.Stat(fJan)
+	hJan, _ := fileSHA256(fJan)
 	cache.Files[filepath.Base(fJan)] = PDFCacheEntry{
-		Size:    infoJan.Size(),
-		ModTime: infoJan.ModTime(),
-		Text: `
+		SHA256:        hJan,
+		Size:          infoJan.Size(),
+		ModTime:       infoJan.ModTime(),
+		ParserVersion: ParserVersionCurrent,
+		Parsed: extractParsedBulletinFromText(`
 101000 TRAITEMENT BRUT 2 028,18
 104000 SUPP FAMILIAL TRAITEMENT 77,71
 200042 FORFAIT TELETRAVAIL 14,40
@@ -356,17 +365,20 @@ func TestNetRecurrentSymetriqueEtFixe(t *testing.T) {
 011300 MONTANT NET SOCIAL 2 076,10
 558000 IMPOT SUR LE REVENU 50,00
 NET À PAYER 2 026,10
-`,
+`),
 	}
 
 	// Bulletin 2 : juin 2025 avec ISR part résultats 400.00 € (321.48 € net réel)
 	fJuin := filepath.Join(tmpDir, "2025_06_BP_juin.pdf")
 	_ = os.WriteFile(fJuin, []byte("dummy"), 0644)
 	infoJuin, _ := os.Stat(fJuin)
+	hJuin, _ := fileSHA256(fJuin)
 	cache.Files[filepath.Base(fJuin)] = PDFCacheEntry{
-		Size:    infoJuin.Size(),
-		ModTime: infoJuin.ModTime(),
-		Text: `
+		SHA256:        hJuin,
+		Size:          infoJuin.Size(),
+		ModTime:       infoJuin.ModTime(),
+		ParserVersion: ParserVersionCurrent,
+		Parsed: extractParsedBulletinFromText(`
 101000 TRAITEMENT BRUT 2 028,18
 104000 SUPP FAMILIAL TRAITEMENT 77,71
 202468 I.S.R. PART FIXE 456,67
@@ -375,17 +387,20 @@ NET À PAYER 2 026,10
 011300 MONTANT NET SOCIAL 2 383,18
 558000 IMPOT SUR LE REVENU 60,00
 NET À PAYER 2 323,18
-`,
+`),
 	}
 
 	// Bulletin 3 : août 2025 avec vacation formation 540.00 € (434.00 € net réel)
 	fAout := filepath.Join(tmpDir, "2025_08_BP_aout.pdf")
 	_ = os.WriteFile(fAout, []byte("dummy"), 0644)
 	infoAout, _ := os.Stat(fAout)
+	hAout, _ := fileSHA256(fAout)
 	cache.Files[filepath.Base(fAout)] = PDFCacheEntry{
-		Size:    infoAout.Size(),
-		ModTime: infoAout.ModTime(),
-		Text: `
+		SHA256:        hAout,
+		Size:          infoAout.Size(),
+		ModTime:       infoAout.ModTime(),
+		ParserVersion: ParserVersionCurrent,
+		Parsed: extractParsedBulletinFromText(`
 101000 TRAITEMENT BRUT 2 028,18
 104000 SUPP FAMILIAL TRAITEMENT 77,71
 201670 REM. ACT. FORM. RECRUT. 540,00
@@ -394,7 +409,7 @@ NET À PAYER 2 323,18
 011300 MONTANT NET SOCIAL 2 495,70
 558000 IMPOT SUR LE REVENU 60,00
 NET À PAYER 2 435,70
-`,
+`),
 	}
 
 	dJan := parsePDF(fJan, cfg, cache, "")
@@ -920,9 +935,17 @@ NET À PAYER                                  1 950,00
 		t.Fatalf("Erreur création PDF factice: %v", err)
 	}
 	info, _ := os.Stat(pdfPath)
+	hMars, _ := fileSHA256(pdfPath)
 	cache := &AppCache{
+		CacheVersion: CacheVersionCurrent,
 		Files: map[string]PDFCacheEntry{
-			"2026_03_BP_mars.pdf": {Size: info.Size(), ModTime: info.ModTime(), Text: text},
+			"2026_03_BP_mars.pdf": {
+				SHA256:        hMars,
+				Size:          info.Size(),
+				ModTime:       info.ModTime(),
+				ParserVersion: ParserVersionCurrent,
+				Parsed:        extractParsedBulletinFromText(text),
+			},
 		},
 		InseeIPC: map[string]float64{},
 	}
@@ -1392,13 +1415,17 @@ func TestLot4_ImportLoadPDFsEtUpdateIPC(t *testing.T) {
 	}
 
 	// 2. loadAllPDFs avec cache pré-rempli
+	hAvril, _ := fileSHA256(destPDF)
 	origCache := globalCache
 	globalCache = &AppCache{
+		CacheVersion: CacheVersionCurrent,
 		Files: map[string]PDFCacheEntry{
 			"2026_04_BP_avril.pdf": {
-				Size:    info.Size(),
-				ModTime: info.ModTime(),
-				Text:    "101000 TRAITEMENT 2 050,00\n202468 ISR FIXE 456,67\n011100 NET AVANT 2 010,00\n011300 NET SOCIAL 1 990,00\n558000 PAS 90,00\nNET À PAYER 1 920,00\n",
+				SHA256:        hAvril,
+				Size:          info.Size(),
+				ModTime:       info.ModTime(),
+				ParserVersion: ParserVersionCurrent,
+				Parsed:        extractParsedBulletinFromText("101000 TRAITEMENT 2 050,00\n202468 ISR FIXE 456,67\n011100 NET AVANT 2 010,00\n011300 NET SOCIAL 1 990,00\n558000 PAS 90,00\nNET À PAYER 1 920,00\n"),
 			},
 		},
 		InseeIPC: map[string]float64{"2026-11": 103.55},
@@ -1519,9 +1546,17 @@ func TestExtractionPSCAlanEtNeutralisation(t *testing.T) {
 011300 MONTANT NET SOCIAL 1749,64
 558000 PRELEVEMENT A LA SOURCE 0,00
 `
+	hNov, _ := fileSHA256(pdfFile)
 	cache := &AppCache{
+		CacheVersion: CacheVersionCurrent,
 		Files: map[string]PDFCacheEntry{
-			"2026_11_BP_novembre.pdf": {Size: info.Size(), ModTime: info.ModTime(), Text: syntheticText},
+			"2026_11_BP_novembre.pdf": {
+				SHA256:        hNov,
+				Size:          info.Size(),
+				ModTime:       info.ModTime(),
+				ParserVersion: ParserVersionCurrent,
+				Parsed:        extractParsedBulletinFromText(syntheticText),
+			},
 		},
 		InseeIPC: map[string]float64{},
 	}
@@ -1640,6 +1675,151 @@ func TestQuotiteAutoDetectionEtHistoriqueVariable(t *testing.T) {
 		if d.QuotiteAppliquee != 80.0 {
 			t.Errorf("Mois %d en forçage manuel attendu 80, obtenu %.0f", i, d.QuotiteAppliquee)
 		}
+	}
+}
+
+func TestParseurV2ColonnesReconciliationEtInconnues(t *testing.T) {
+	// Texte ENSAP anonymisé avec colonnes alignées : À PAYER (col ~133), À DÉDUIRE (col ~155), POUR INFORMATION (col ~181)
+	synthetic := strings.Join([]string{
+		"    CODE                                              ÉLÉMENTS                                                            À PAYER               À DÉDUIRE            POUR INFORMATION",
+		"101000 TRAITEMENT BRUT                                                                                            €           1750,04",
+		"202468 I.S.R. PART FIXE                                                                                           €            455,42",
+		"209999 PRIME EXCEPTIONNELLE INCONNUE                                                                              €            100,00",
+		"208888 PRIME CONFIG UTILISATEUR                                                                                   €             50,00",
+		"401110 COT SAL VIEILLESSE PLAFON                                                                                  €                                  152,21",
+		"409999 COTISATION SALARIALE INCONNUE                                                                              €                                   12,34",
+		"720380 ALAN PART EMPLOYEUR                                                                                        €                                                               36,35",
+		"409998 COT PAT INCONNUE                                                                                           €                                                               25,00",
+		"011100 NET A PAYER AVANT IMPOT SUR LE REVENU                                                                      €                                                           1741,26",
+		"011300 MONTANT NET SOCIAL                                                                                         €                                                           1736,26",
+		"558000 IMPOT SUR LE REVENU PRELEVE A LA SOURCE                                                                    €                                  132,67",
+		"                                                                               TOTAUX DU MOIS                                 2355,46                297,22                     61,35",
+		"                                                                   EMPLOYEUR               NET À PAYER                                  1 608,59 €                         PATRONALES",
+	}, "\n")
+
+	cfg := defaultAppConfig()
+	cfg.Primes = append(cfg.Primes, PrimeConfig{Code: "208888", Name: "Prime Config", NetRate: 0.80, Exceptional: false})
+
+	d := parsePDFText(synthetic, "2026_11_BP_novembre.pdf", cfg)
+	if d == nil {
+		t.Fatalf("parsePDFText a retourné nil")
+	}
+	if d.TotalBrutBulletin != 2355.46 || d.TotalRetenuesBulletin != 297.22 {
+		t.Errorf("TOTAUX DU MOIS attendus (2355.46 / 297.22), obtenu (%.2f / %.2f)", d.TotalBrutBulletin, d.TotalRetenuesBulletin)
+	}
+	if d.BrutTotal != 2355.46 {
+		t.Errorf("Réconciliation BrutTotal attendu 2355.46 == TotalBrutBulletin, obtenu %.2f", d.BrutTotal)
+	}
+	if d.NetAvantImpot != 1741.26 || d.NetSocial != 1736.26 || d.ImpotSource != 132.67 {
+		t.Errorf("Synthèse attendue (1741.26 / 1736.26 / 132.67), obtenu (%.2f / %.2f / %.2f)", d.NetAvantImpot, d.NetSocial, d.ImpotSource)
+	}
+	if d.NetPaye != 1608.59 {
+		t.Errorf("NetPaye attendu 1608.59 (hors NET A PAYER AVANT IMPOT), obtenu %.2f", d.NetPaye)
+	}
+	if len(d.RubriquesInconnues) != 1 || d.RubriquesInconnues[0].Code != "209999" || d.RubriquesInconnues[0].Montant != 100.00 {
+		t.Errorf("RubriquesInconnues doit contenir uniquement 209999 (100.00 €), obtenu %+v", d.RubriquesInconnues)
+	}
+}
+
+func TestPDFScanneEtNettoyageNomsEtDeduplicationSHA256(t *testing.T) {
+	// 1. PDF scanné / vide
+	cfg := defaultAppConfig()
+	dScan := parsePDFText("   \n  ", "2026_05_BP_mai (1).PDF", cfg)
+	if dScan == nil || dScan.MonthYear != "MAI 2026" || !strings.Contains(dScan.NoteAlerte, "scanné ou illisible") {
+		t.Errorf("PDF scanné mal géré: %+v", dScan)
+	}
+	if cleanMonthName("juillet-1.PDF") != "JUILLET" || cleanMonthName("juin (1).pdf") != "JUIN" {
+		t.Errorf("cleanMonthName défaillant")
+	}
+	if norm := normalizePDFName("BP_202607_test.PDF"); norm != "2026_07_BP_juillet.pdf" {
+		t.Errorf("normalizePDFName .PDF attendu 2026_07_BP_juillet.pdf, obtenu %s", norm)
+	}
+
+	// 2. Déduplication SHA-256 dans loadAllPDFs (doublon identique vs collision)
+	dir := t.TempDir()
+	f1 := filepath.Join(dir, "2026_07_BP_juillet.pdf")
+	f2 := filepath.Join(dir, "2026_07_BP_juillet-1.PDF")
+	_ = os.WriteFile(f1, []byte("contenu-identique"), 0644)
+	_ = os.WriteFile(f2, []byte("contenu-identique"), 0644)
+	h, _ := fileSHA256(f1)
+	i1, _ := os.Stat(f1)
+	i2, _ := os.Stat(f2)
+	origCache := globalCache
+	globalCache = &AppCache{
+		CacheVersion: CacheVersionCurrent,
+		Files: map[string]PDFCacheEntry{
+			filepath.Base(f1): {SHA256: h, Size: i1.Size(), ModTime: i1.ModTime(), ParserVersion: ParserVersionCurrent, Parsed: extractParsedBulletinFromText("101000 TRAITEMENT BRUT 2000,00\n011100 NET AVANT 1600,00\nNET À PAYER 1550,00\n")},
+			filepath.Base(f2): {SHA256: h, Size: i2.Size(), ModTime: i2.ModTime(), ParserVersion: ParserVersionCurrent, Parsed: extractParsedBulletinFromText("101000 TRAITEMENT BRUT 2000,00\n011100 NET AVANT 1600,00\nNET À PAYER 1550,00\n")},
+		},
+		InseeIPC: map[string]float64{},
+	}
+	defer func() { globalCache = origCache }()
+	res := loadAllPDFs(dir, cfg)
+	if len(res) != 1 || res[0].MonthYear != "JUILLET 2026" {
+		t.Errorf("Déduplication SHA-256 attendue 1 bulletin JUILLET 2026, obtenu %+v", res)
+	}
+}
+
+func TestCacheV2SansPIIEtMigrationV1(t *testing.T) {
+	dir := t.TempDir()
+	cachePath := filepath.Join(dir, "cache_extractions.json")
+
+	// Simule un ancien cache v1 contenant du texte brut avec PII fictive
+	v1JSON := `{"files":{"2026_01_BP_janvier.pdf":{"size":123,"mod_time":"2026-01-01T00:00:00Z","text":"NOM FICTIF NIR 1990175000000 IBAN FR760000"}},"insee_ipc":{"2026-01":103.2}}`
+	if err := os.WriteFile(cachePath, []byte(v1JSON), 0644); err != nil {
+		t.Fatalf("Écriture v1: %v", err)
+	}
+
+	loaded := loadCache(cachePath)
+	if loaded.CacheVersion != CacheVersionCurrent {
+		t.Errorf("CacheVersion attendu %d, obtenu %d", CacheVersionCurrent, loaded.CacheVersion)
+	}
+	if len(loaded.Files) != 0 {
+		t.Errorf("Les entrées v1 doivent être purgées, obtenu %d", len(loaded.Files))
+	}
+	if loaded.InseeIPC["2026-01"] != 103.2 {
+		t.Errorf("InseeIPC doit être préservé lors de la purge v1")
+	}
+
+	rawAfter, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatalf("Lecture cache migré: %v", err)
+	}
+	sAfter := string(rawAfter)
+	if strings.Contains(sAfter, `"text"`) || strings.Contains(sAfter, "NOM FICTIF") || strings.Contains(sAfter, "FR760000") {
+		t.Errorf("Le cache migré ne doit contenir aucune PII ni champ text")
+	}
+}
+
+func TestCode202354EtRappelSansCodeRemunPrinc(t *testing.T) {
+	synthetic := strings.Join([]string{
+		"    CODE                                              ÉLÉMENTS                                                            À PAYER               À DÉDUIRE            POUR INFORMATION",
+		"101000 TRAITEMENT BRUT                                                                                            €           2028,18",
+		"104000 SUPP FAMILIAL TRAITEMENT                                                                                   €             77,71",
+		"202354 PARTICIPATION A LA PSC                                                                                     €             15,00",
+		"202468 I.S.R. PART FIXE                                                                                           €            456,67",
+		"* RAPPELS : VOIR DÉCOMPTE                             RAPPEL SUR REMUN. PRINC.                                        €      388,55         €                        €",
+		"011100 NET A PAYER AVANT IMPOT SUR LE REVENU                                                                      €                                                           2466,28",
+		"                                                                               TOTAUX DU MOIS                                 2966,11                499,83                   1044,69",
+		"                                                                   EMPLOYEUR               NET À PAYER                                  2 466,28 €                         PATRONALES",
+	}, "\n")
+
+	cfg := defaultAppConfig()
+	d := parsePDFText(synthetic, "2024_11_BP_novembre.pdf", cfg)
+	if d == nil {
+		t.Fatalf("parsePDFText a retourné nil")
+	}
+	if math.Abs(d.FraisExoneres-15.00) > 0.01 {
+		t.Errorf("FraisExoneres attendu 15.00 (code 202354), obtenu %.2f", d.FraisExoneres)
+	}
+	if math.Abs(d.PrimesPonctuelles-388.55) > 0.01 {
+		t.Errorf("PrimesPonctuelles attendu 388.55 (RAPPEL SUR REMUN. PRINC.), obtenu %.2f", d.PrimesPonctuelles)
+	}
+	if math.Abs(d.BrutTotal-2966.11) > 0.01 || math.Abs(d.BrutTotal-d.TotalBrutBulletin) > 0.01 {
+		t.Errorf("Réconciliation BrutTotal attendu 2966.11 == TotalBrutBulletin (%.2f), obtenu %.2f", d.TotalBrutBulletin, d.BrutTotal)
+	}
+	if len(d.RubriquesInconnues) != 0 {
+		t.Errorf("Aucune rubrique inconnue attendue, obtenu %+v", d.RubriquesInconnues)
 	}
 }
 

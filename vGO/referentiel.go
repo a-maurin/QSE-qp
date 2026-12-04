@@ -33,6 +33,15 @@ var embeddedRifseepOFB []byte
 //go:embed data/grilles_indiciaires.json
 var embeddedGrillesIndiciaires []byte
 
+//go:embed data/codes_ensap.json
+var embeddedCodesENSAP []byte
+
+type CodesENSAP struct {
+	Version     int                 `json:"version"`
+	Description string              `json:"description,omitempty"`
+	Categories  map[string][]string `json:"categories"`
+}
+
 type QSEActuel struct {
 	SocleOFB                   float64 `json:"socle_ofb"`
 	PartSujetion               float64 `json:"part_sujetion"`
@@ -202,8 +211,30 @@ var (
 	qseRef          *QSEReferentiel
 	rifseepRef      *RifseepReferentiel
 	grillesRef      *GrillesReferentiel
+	codesEnsapRef   *CodesENSAP
+	codesEnsapOnce  sync.Once
 	referentielsErr error
 )
+
+func GetCodesENSAP() *CodesENSAP {
+	codesEnsapOnce.Do(func() {
+		raw, err := readDataFileWithFallback("codes_ensap.json", embeddedCodesENSAP)
+		if err != nil {
+			codesEnsapRef = &CodesENSAP{Categories: map[string][]string{}}
+			return
+		}
+		var cfg CodesENSAP
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			codesEnsapRef = &CodesENSAP{Categories: map[string][]string{}}
+			return
+		}
+		if cfg.Categories == nil {
+			cfg.Categories = map[string][]string{}
+		}
+		codesEnsapRef = &cfg
+	})
+	return codesEnsapRef
+}
 
 func readDataFileWithFallback(relName string, embedded []byte) ([]byte, error) {
 	candidates := []string{
