@@ -199,7 +199,93 @@
             font-size: 1.5rem;
         }
         [data-theme="light"] .modal-title {
-            color: #d97706;
+            color: #b45309;
+        }
+
+        .btn-settings {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fcd34d;
+            border: 1px solid rgba(245, 158, 11, 0.5);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        [data-theme="light"] .btn-settings {
+            background: rgba(245, 158, 11, 0.14);
+            color: #b45309;
+            border-color: rgba(180, 83, 9, 0.45);
+        }
+
+        .badge-quotite,
+        .badge-mutuelle,
+        .badge-unknown {
+            font-size: 0.72rem;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-weight: 500;
+            display: inline-block;
+        }
+        .badge-quotite {
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.16);
+        }
+        [data-theme="light"] .badge-quotite {
+            color: #0369a1;
+            background: rgba(3, 105, 161, 0.12);
+        }
+        .badge-mutuelle {
+            color: #2dd4bf;
+            background: rgba(45, 212, 191, 0.16);
+        }
+        [data-theme="light"] .badge-mutuelle {
+            color: #0f766e;
+            background: rgba(15, 118, 110, 0.12);
+        }
+        .badge-unknown {
+            color: #fbbf24;
+            background: rgba(251, 191, 36, 0.16);
+        }
+        [data-theme="light"] .badge-unknown {
+            color: #92400e;
+            background: rgba(217, 119, 6, 0.16);
+        }
+
+        .alan-breakdown-note {
+            margin-top: 0.28rem;
+            font-size: 0.73rem;
+            line-height: 1.35;
+            color: var(--text-secondary);
+        }
+        .unknown-rubriques-banner {
+            display: none;
+            margin-bottom: 1.2rem;
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--text-primary);
+            font-size: 0.82rem;
+            line-height: 1.45;
+        }
+        [data-theme="light"] .unknown-rubriques-banner {
+            border-color: rgba(180, 83, 9, 0.35);
+            background: rgba(245, 158, 11, 0.12);
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
         }
 
         .modal-section-title {
@@ -1324,6 +1410,8 @@
             .data-section,
             #simulation-prospective-panel,
             #jour-depassement-panel,
+            #unknown-rubriques-banner,
+            .alan-breakdown-note,
             #readme-modal,
             #settings-modal,
             #correction-modal,
@@ -1400,11 +1488,10 @@
                     style="background: var(--input-bg); color: var(--text-primary); border: 1px solid var(--border-color); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
                     <span id="theme-icon">☀️</span> <span id="theme-text">Thème Clair</span>
                 </button>
-                <button onclick="document.getElementById('settings-modal').style.display='flex'" class="btn btn-warning"
-                    style="background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                <button type="button" onclick="openModal('settings-modal', this)" class="btn btn-warning btn-settings">
                     ⚙️ Paramétrage
                 </button>
-                <button onclick="document.getElementById('readme-modal').style.display='flex'" class="btn btn-info"
+                <button type="button" onclick="openModal('readme-modal', this)" class="btn btn-info"
                     style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.5); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
                     📖 Aide / Tutoriel
                 </button>
@@ -1438,9 +1525,9 @@
             <!-- Partie Gauche : Sélecteurs principaux & Options -->
             <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; flex-grow: 1;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span
+                    <label for="start-point"
                         style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.02em;">Début
-                        de période :</span>
+                        de période :</label>
                     <span class="info-badge" title="Point de départ du graphique et base 100 de référence pour le salaire">ℹ</span>
                     <select id="start-point" class="select-base" onchange="changeStartPoint()"></select>
                 </div>
@@ -1448,9 +1535,9 @@
                 <div style="height: 20px; width: 1px; background: var(--border-color); display: inline-block;"></div>
 
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span
+                    <label for="inflation-base"
                         style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.02em;">Référence
-                        prix :</span>
+                        prix :</label>
                     <span class="info-badge" title="Période de référence pour le calcul de l'indice d'inflation INSEE">ℹ</span>
                     <select id="inflation-base" class="select-base" onchange="changeInflationBase(this.value)">
                         <option value="2026-01">Janvier 2026 (Hist.)</option>
@@ -1467,12 +1554,12 @@
 
                 <!-- Pilules d'options -->
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <label id="smooth-3m-label" class="toggle-pill" title="Lisse visuellement les anomalies ponctuelles de paie sur 3 mois glissants sans altérer les données réelles">
+                    <label id="smooth-3m-label" for="smooth-3m" class="toggle-pill" title="Lisse visuellement les anomalies ponctuelles de paie sur 3 mois glissants sans altérer les données réelles">
                         <input type="checkbox" id="smooth-3m" onchange="toggleSmooth3M()">
                         <span>🌊 Lissage (3 mois)</span>
                     </label>
 
-                    <label id="exclude-primes-label" class="toggle-pill">
+                    <label id="exclude-primes-label" for="exclude-primes" class="toggle-pill">
                         <input type="checkbox" id="exclude-primes" onchange="togglePrimes()">
                         <span>🎯 Exclure primes</span>
                     </label>
@@ -1504,6 +1591,9 @@
                     IPC)</button>
             </div>
         </div>
+
+        <!-- Bandeau discret pour rubriques ENSAP non répertoriées (masqué si 0 rubrique inconnue) -->
+        <aside id="unknown-rubriques-banner" class="unknown-rubriques-banner" role="status" aria-live="polite"></aside>
 
         <!-- Dashboard layout grid -->
         <div class="dashboard-grid">
@@ -1587,7 +1677,7 @@
                 style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--card-bg); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 16px; box-shadow: var(--shadow);">
                 <div
                     style="font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem; text-align: center; color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
-                    Composition du Salaire —
+                    <label for="breakdown-month-select">Composition du Salaire —</label>
                     <select id="breakdown-month-select"
                         style="background: var(--input-bg); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.25rem 0.6rem; font-family: 'Outfit', sans-serif; font-size: 0.85rem; cursor: pointer;"></select>
                     <span id="print-month-name" style="display: none;"></span>
@@ -1763,11 +1853,12 @@
     </div>
 
     <!-- Modal README -->
-    <div id="readme-modal"
+    <div id="readme-modal" role="dialog" aria-modal="true" aria-labelledby="readme-modal-title"
         style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; backdrop-filter: blur(5px);">
         <div
             style="background:var(--bg-color); width:90%; max-width:800px; max-height:85vh; overflow-y:auto; border:1px solid var(--border-color); border-radius:16px; padding:2.5rem; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);">
-            <button onclick="document.getElementById('readme-modal').style.display='none'"
+            <h2 id="readme-modal-title" class="sr-only">Aide et tutoriel QSE-qp</h2>
+            <button type="button" onclick="closeModal('readme-modal')" aria-label="Fermer"
                 style="position:absolute; top:15px; right:20px; background:transparent; border:none; color:var(--text-secondary); font-size:2rem; cursor:pointer; line-height:1; transition: color 0.2s;">&times;</button>
             <div id="readme-content" style="color:var(--text-primary); line-height: 1.6; font-size: 1.05rem;">
                 <!-- Contenu rendu par Marked.js -->
@@ -2051,6 +2142,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
         }
 
@@ -2060,6 +2152,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
         }
 
@@ -2074,6 +2167,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
         }
 
@@ -2171,6 +2265,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
         }
 
@@ -2422,6 +2517,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
             const sel = document.getElementById('breakdown-month-select');
             if (sel && sel.value !== '') {
@@ -2656,6 +2752,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
             renderSimulationProspective();
             renderJourDepassement();
@@ -2986,13 +3083,13 @@
                 const alerteBadge = d.note_alerte ? `<br><span style="font-size:0.75rem; color:#f59e0b; background:rgba(245,158,11,0.15); padding:2px 6px; border-radius:4px; font-weight:normal;">⚠️ ${escapeHTML(d.note_alerte)}</span>` : '';
                 const corrBadge = d.note_correction ? `<br><span style="font-size:0.75rem; color:#3b82f6; background:rgba(59,130,246,0.12); padding:2px 6px; border-radius:4px; font-weight:normal;">📝 ${escapeHTML(d.note_correction)}</span>` : '';
                 const maskedBadge = isExcluded ? `<span style="font-size:0.72rem; color:var(--text-secondary); background:rgba(156,163,175,0.2); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:6px;" title="Ce mois est masqué des graphiques et des indicateurs clés">🚫 Masqué</span>` : '';
-                const quotiteBadge = (d.quotite_appliquee > 0 && d.quotite_appliquee < 100) ? `<span style="font-size:0.72rem; color:#0284c7; background:rgba(2,132,199,0.12); padding:1px 5px; border-radius:4px; font-weight:normal; margin-left:5px;" title="Quotité appliquée sur ce bulletin">${d.quotite_appliquee} %</span>` : '';
+                const quotiteBadge = (d.quotite_appliquee > 0 && d.quotite_appliquee < 100) ? `<span class="badge-quotite" style="margin-left:5px;" title="Quotité appliquée sur ce bulletin">${d.quotite_appliquee} %</span>` : '';
                 const hasMutuelle = ((d.mutuelle_salariale || 0) > 0 || (d.mutuelle_employeur || 0) > 0 || (d.impact_net_psc_alan || 0) !== 0);
                 const mutuelleTitle = escapeHTML(`Mutuelle PSC/ALAN — Salariale: ${(d.mutuelle_salariale || 0).toFixed(2)} € | Employeur: ${(d.mutuelle_employeur || 0).toFixed(2)} € | Options PSC: ${(d.participation_psc_options || 0).toFixed(2)} € | Impact net: ${(d.impact_net_psc_alan || 0).toFixed(2)} €`);
-                const mutuelleBadge = hasMutuelle ? `<br><span style="font-size:0.72rem; color:#0f766e; background:rgba(15,118,110,0.12); padding:1px 5px; border-radius:4px; font-weight:normal;" title="${mutuelleTitle}">🏥 Mutuelle PSC / ALAN (-${(d.impact_net_psc_alan || 0).toFixed(2)} € net)</span>` : '';
+                const mutuelleBadge = hasMutuelle ? `<br><span class="badge-mutuelle" title="${mutuelleTitle}">🏥 Mutuelle PSC / ALAN (-${(d.impact_net_psc_alan || 0).toFixed(2)} € net)</span>` : '';
                 const unknownRubs = Array.isArray(d.rubriques_inconnues) ? d.rubriques_inconnues : [];
                 const unknownTitle = unknownRubs.length > 0 ? escapeHTML(unknownRubs.map(r => `${r.code} (${r.libelle}) : ${Number(r.montant || 0).toFixed(2)} €`).join(' | ')) : '';
-                const unknownBadge = unknownRubs.length > 0 ? `<br><span style="font-size:0.72rem; color:#b45309; background:rgba(217,119,6,0.14); padding:1px 5px; border-radius:4px; font-weight:normal;" title="${unknownTitle}">🧩 ${unknownRubs.length} rubrique(s) ENSAP non répertoriée(s)</span>` : '';
+                const unknownBadge = unknownRubs.length > 0 ? `<br><span class="badge-unknown" title="${unknownTitle}">🧩 ${unknownRubs.length} rubrique(s) ENSAP non répertoriée(s)</span>` : '';
 
                 tr.innerHTML = `
                 <td class="bold">${escapeHTML(d.month_year)} ${quotiteBadge} ${maskedBadge}</td>
@@ -3007,7 +3104,7 @@
                 <td class="${pwrIndex !== null ? (pwrIndex >= 100 ? 'up' : 'down') : ''} bold">${pwrIndex !== null ? pwrIndex.toFixed(1) : '—'}</td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button type="button" onclick="toggleMonthExclusion('${safeDate}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; margin-right: 4px;" title="${isExcluded ? 'Réinclure dans les graphiques et indicateurs' : 'Masquer des graphiques et indicateurs'}">${isExcluded ? '🚫' : '👁️'}</button>
-                    <button type="button" onclick="openCorrectionModal('${safeDate}')" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;" title="Ajuster les montants ou annoter ce bulletin">✏️</button>
+                    <button type="button" onclick="openCorrectionModal('${safeDate}', this)" class="btn" style="padding: 2px 6px; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;" title="Ajuster les montants ou annoter ce bulletin">✏️</button>
                 </td>
             `;
                 tableBody.appendChild(tr);
@@ -3039,6 +3136,7 @@
             updateExcludedMonthsUI();
             updateMetrics();
             updateTable();
+            renderUnknownRubriquesBanner();
             renderCharts();
         }
 
@@ -3084,6 +3182,54 @@
                     }
                 }
             });
+        }
+
+        function renderUnknownRubriquesBanner() {
+            const banner = document.getElementById('unknown-rubriques-banner');
+            if (!banner) return;
+            const seen = new Map();
+            (rawData || []).forEach(d => {
+                if (!d || isMonthExcluded(d.date) || !Array.isArray(d.rubriques_inconnues)) return;
+                d.rubriques_inconnues.forEach(r => {
+                    const code = String((r && r.code) || '').trim() || 'SANS_CODE';
+                    const libelle = String((r && r.libelle) || '').trim() || 'Libellé non renseigné';
+                    const key = code + '|' + libelle;
+                    const prev = seen.get(key);
+                    if (prev) {
+                        prev.count += 1;
+                    } else {
+                        seen.set(key, { code, libelle, count: 1 });
+                    }
+                });
+            });
+            if (seen.size === 0) {
+                banner.style.display = 'none';
+                banner.replaceChildren();
+                return;
+            }
+            banner.replaceChildren();
+            const titleEl = document.createElement('div');
+            titleEl.style.fontWeight = '600';
+            titleEl.style.marginBottom = '0.35rem';
+            titleEl.textContent = `🧩 ${seen.size} rubrique(s) ENSAP non répertoriée(s) détectée(s) sur la période (codes et libellés uniquement, sans donnée personnelle) :`;
+            banner.appendChild(titleEl);
+
+            const listEl = document.createElement('ul');
+            listEl.style.margin = '0.25rem 0 0.35rem 1.25rem';
+            listEl.style.padding = '0';
+            seen.forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = `${item.code} — ${item.libelle} (${item.count} bulletin${item.count > 1 ? 's' : ''})`;
+                listEl.appendChild(li);
+            });
+            banner.appendChild(listEl);
+
+            const hintEl = document.createElement('div');
+            hintEl.style.fontSize = '0.76rem';
+            hintEl.style.color = 'var(--text-secondary)';
+            hintEl.textContent = 'Vous pouvez transmettre ces codes/libellés pour enrichir le dictionnaire ENSAP sans partager de montant ni d’identité.';
+            banner.appendChild(hintEl);
+            banner.style.display = 'block';
         }
 
         function updateBreakdown(idx) {
@@ -3143,9 +3289,25 @@
                 );
             }
 
+            const quotiteInfoHtml = (d.quotite_appliquee > 0 && d.quotite_appliquee < 100)
+                ? ` <span class="badge-quotite" title="Quotité appliquée sur ce bulletin">${d.quotite_appliquee} %</span>`
+                : '';
+            const hasAlan = ((d.mutuelle_salariale || 0) > 0 || (d.impact_net_psc_alan || 0) !== 0);
+            let alanNoteHtml = '';
+            if (hasAlan) {
+                const netAvantBulletin = Number(d.net_avant_impot || d.net_paye || 0);
+                const impactNet = Number(d.impact_net_psc_alan || 0);
+                if (CONFIG.NEUTRALISER_MUTUELLE) {
+                    const netComparable = Math.max(0, netAvantBulletin + impactNet);
+                    alanNoteHtml = `<div class="alan-breakdown-note">🏥 Net avant impôt bulletin : ${netAvantBulletin.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} · Net comparable (hors mutuelle ALAN) : <strong>${netComparable.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong></div>`;
+                } else {
+                    alanNoteHtml = `<div class="alan-breakdown-note">🏥 Mutuelle PSC / ALAN détectée (${impactNet !== 0 ? `-${Math.abs(impactNet).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} net` : `salariale ${Number(d.mutuelle_salariale || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}`}, neutralisation désactivée)</div>`;
+                }
+            }
+
             document.getElementById('breakdown-info').innerHTML = `
-            <strong>Brut : ${totalBrut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong><br>
-            <span style="color: var(--text-secondary)">Net Payé : ${displayNet.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</span>
+            <strong>Brut : ${totalBrut.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</strong>${quotiteInfoHtml}<br>
+            <span style="color: var(--text-secondary)">Net Payé : ${displayNet.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</span>${alanNoteHtml}
         `;
 
             // 2. TE Functionnaire Data
@@ -3762,6 +3924,7 @@
         updateExcludedMonthsUI();
         updateMetrics();
         updateTable();
+        renderUnknownRubriquesBanner();
         if (typeof Chart !== 'undefined') {
             renderCharts();
         } else {
@@ -3773,10 +3936,10 @@
     </script>
 
     <!-- Modal Paramétrage -->
-    <div id="settings-modal" class="modal-overlay">
+    <div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-content">
-            <button onclick="document.getElementById('settings-modal').style.display='none'" class="modal-close-btn">&times;</button>
-            <h2 class="modal-title">⚙️ Paramétrage</h2>
+            <button type="button" onclick="closeModal('settings-modal')" class="modal-close-btn" aria-label="Fermer">&times;</button>
+            <h2 id="settings-modal-title" class="modal-title">⚙️ Paramétrage</h2>
             <form id="simulation-form" onsubmit="submitSimulation(event)">
                 <div class="modal-section">
                     <h3 class="modal-section-title">
@@ -3784,7 +3947,7 @@
                     </h3>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Statut de l'agent</label>
+                        <label for="cfg-statut-agent" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Statut de l'agent</label>
                         <select id="cfg-statut-agent" onchange="onStatutAgentChange(); onSimulationInput();" class="modal-control">
                             <option value="QSE">Contractuel QSE (Quasi-Statut Environnement)</option>
                             <option value="DECRET_86_83">Contractuel droit commun (décret 86-83)</option>
@@ -3798,7 +3961,7 @@
 
                     <div id="qse-settings-box">
                         <div style="margin-bottom: 0.8rem;">
-                            <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Établissement</label>
+                            <label for="cfg-reforme-etab" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Établissement</label>
                             <select id="cfg-reforme-etab" onchange="updateReformePreviewUI(); onSimulationInput();" class="modal-control">
                                 <option value="OFB">OFB (Office français de la biodiversité)</option>
                                 <option value="PNX_CONSERVATOIRE">Parcs nationaux / EPMP / Conservatoire</option>
@@ -3806,12 +3969,12 @@
                         </div>
 
                         <div style="margin-bottom: 0.8rem;">
-                            <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Catégorie d'emploi QSE</label>
+                            <label for="cfg-reforme-cat" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Catégorie d'emploi QSE</label>
                             <select id="cfg-reforme-cat" onchange="onReformeCatChange(); onSimulationInput();" class="modal-control"></select>
                         </div>
 
                         <div style="margin-bottom: 0.8rem;">
-                            <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Scénario réforme QSE</label>
+                            <label for="cfg-reforme-millesime" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Scénario réforme QSE</label>
                             <select id="cfg-reforme-millesime" onchange="updateReformePreviewUI(); onSimulationInput();" class="modal-control">
                                 <option value="2026-11">Novembre 2026 (cadrage actuel)</option>
                                 <option value="2026-07">Juillet 2026 (propositions initiales)</option>
@@ -3827,15 +3990,15 @@
                         <div id="reforme-risque-note" style="display: none; font-size: 0.76rem; color: var(--text-secondary); margin: -0.4rem 0 0.7rem 0;"></div>
 
                         <div style="margin-bottom: 0.8rem;">
-                            <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Modulation sujétion / complémentaire (€/an brut)</label>
-                            <input type="number" id="cfg-reforme-mod" oninput="updateReformePreviewUI(); onSimulationInput();" placeholder="0.00" step="50" class="modal-control">
+                            <label for="cfg-reforme-mod" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Modulation sujétion / complémentaire (€/an brut)</label>
+                            <input type="number" id="cfg-reforme-mod" oninput="updateReformePreviewUI(); onSimulationInput();" placeholder="0.00" min="-20000" max="20000" step="50" class="modal-control">
                         </div>
 
                         <div id="reforme-preview-box" class="modal-preview-box"></div>
                     </div>
 
                     <div style="margin-top: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Quotité de temps de travail</label>
+                        <label for="cfg-quotite" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Quotité de temps de travail</label>
                         <select id="cfg-quotite" onchange="updateCiaPreviewUI(); updateReformePreviewUI(); onSimulationInput();" class="modal-control">
                             <option value="AUTO">Auto (détectée par bulletin)</option>
                             <option value="100">100 % (temps plein)</option>
@@ -3847,7 +4010,7 @@
                         </select>
                     </div>
                     <div style="margin-top: 0.7rem;">
-                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.83rem; color: var(--text-secondary); cursor: pointer;" title="Réintègre l'impact net de la mutuelle obligatoire PSC/ALAN (part salariale + CSG/CRDS sur part employeur et options − participation options) dans les indicateurs comparatifs QSE vs Titulaire, sans modifier le Net avant impôt ni le Net payé du bulletin.">
+                        <label for="cfg-neutraliser-mutuelle" style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.83rem; color: var(--text-secondary); cursor: pointer;" title="Réintègre l'impact net de la mutuelle obligatoire PSC/ALAN (part salariale + CSG/CRDS sur part employeur et options − participation options) dans les indicateurs comparatifs QSE vs Titulaire, sans modifier le Net avant impôt ni le Net payé du bulletin.">
                             <input type="checkbox" id="cfg-neutraliser-mutuelle" onchange="onSimulationInput();">
                             <span>Neutraliser la mutuelle obligatoire PSC/ALAN dans le comparatif</span>
                         </label>
@@ -3860,17 +4023,17 @@
                     </h3>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Corps titulaire cible</label>
+                        <label for="cfg-corps-cible" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Corps titulaire cible</label>
                         <select id="cfg-corps-cible" onchange="onCorpsCibleChange(); onSimulationInput();" class="modal-control"></select>
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Grade cible</label>
+                        <label for="cfg-grade-cible" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Grade cible</label>
                         <select id="cfg-grade-cible" onchange="onGradeCibleChange(); onSimulationInput();" class="modal-control"></select>
                     </div>
 
                     <div id="type-service-box" style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Type de service (note 2025-08)</label>
+                        <label for="cfg-type-service" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Type de service (note 2025-08)</label>
                         <select id="cfg-type-service" onchange="populateGroupesCible(); updateCiaPreviewUI(); onSimulationInput();" class="modal-control">
                             <option value="TERRITORIAL">Service territorial (DR, SD, PNM, délégations)</option>
                             <option value="NATIONAL">Service national (DGD, DG, DR IDF)</option>
@@ -3878,12 +4041,12 @@
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Groupe / sous-groupe de fonctions IFSE</label>
+                        <label for="cfg-groupe-cible" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Groupe / sous-groupe de fonctions IFSE</label>
                         <select id="cfg-groupe-cible" onchange="onSimulationInput();" class="modal-control"></select>
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Mode de comparaison indiciaire</label>
+                        <label for="cfg-mode-comparaison" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Mode de comparaison indiciaire</label>
                         <select id="cfg-mode-comparaison" onchange="toggleModeComparaisonUI(); onSimulationInput();" class="modal-control">
                             <option value="INM">Automatique par INM (reclassement)</option>
                             <option value="ECHELON">Manuel par échelon cible</option>
@@ -3891,17 +4054,17 @@
                     </div>
 
                     <div id="echelon-cible-box" style="display: none; margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Échelon cible</label>
+                        <label for="cfg-echelon-cible" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Échelon cible</label>
                         <select id="cfg-echelon-cible" onchange="onSimulationInput();" class="modal-control"></select>
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Complément d'affectation IFSE</label>
+                        <label for="cfg-te-complement" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Complément d'affectation IFSE</label>
                         <select id="cfg-te-complement" onchange="onSimulationInput()" class="modal-control"></select>
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Mode de calcul du CIA</label>
+                        <label for="cfg-te-cia-mode" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Mode de calcul du CIA</label>
                         <select id="cfg-te-cia-mode" onchange="toggleCiaModeUI(); updateCiaPreviewUI(); onSimulationInput();" class="modal-control">
                             <option value="BAREME">Barème OFB (par performance)</option>
                             <option value="CUSTOM">Montant annuel librement saisi (€)</option>
@@ -3910,7 +4073,7 @@
 
                     <div id="cia-bareme-box" style="display: flex; gap: 0.5rem; margin-bottom: 0.4rem;">
                         <div id="cia-poste-col" style="flex: 1;">
-                            <label style="font-size: 0.8rem; color: var(--text-secondary);">Niveau poste (TE/ATE)</label>
+                            <label for="cfg-te-cia-poste" style="font-size: 0.8rem; color: var(--text-secondary);">Niveau poste (TE/ATE)</label>
                             <select id="cfg-te-cia-poste" onchange="updateCiaPreviewUI(); onSimulationInput()" class="modal-control">
                                 <option value="A">A - CSD</option>
                                 <option value="B">B - CSD adjoint / PNM / BMI</option>
@@ -3919,7 +4082,7 @@
                             </select>
                         </div>
                         <div style="flex: 1;">
-                            <label style="font-size: 0.8rem; color: var(--text-secondary);">Performance CIA (1 à 5)</label>
+                            <label for="cfg-te-cia-perf" style="font-size: 0.8rem; color: var(--text-secondary);">Performance CIA (1 à 5)</label>
                             <select id="cfg-te-cia-perf" onchange="updateCiaPreviewUI(); onSimulationInput()" class="modal-control">
                                 <option value="1">Niveau 1 (0 %)</option>
                                 <option value="2">Niveau 2 (50 %)</option>
@@ -3932,8 +4095,8 @@
                     <div id="cia-bareme-preview" style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.7rem;"></div>
 
                     <div id="cia-custom-box" style="margin-bottom: 0.5rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">CIA annuel brut (€)</label>
-                        <input type="number" id="cfg-te-cia-custom" oninput="onSimulationInput()" placeholder="200.00" step="10" class="modal-control">
+                        <label for="cfg-te-cia-custom" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">CIA annuel brut (€)</label>
+                        <input type="number" id="cfg-te-cia-custom" oninput="onSimulationInput()" placeholder="200.00" min="0" max="20000" step="10" class="modal-control">
                     </div>
                 </div>
 
@@ -3946,7 +4109,7 @@
                     </p>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Portée de la simulation</label>
+                        <label for="sim-scope" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Portée de la simulation</label>
                         <select id="sim-scope" onchange="onSimulationInput()" class="modal-control">
                             <option value="last">Dernier mois uniquement (projection future)</option>
                             <option value="all">Toute la période historique (simulation globale)</option>
@@ -3954,47 +4117,47 @@
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                        <label for="sim-indice" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
                             Indice majoré simulé (projection)
                             <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver l'indice réel calculé depuis votre bulletin.</span>
                         </label>
-                        <input type="number" id="sim-indice" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="1" class="modal-control">
+                        <input type="number" id="sim-indice" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" min="200" max="1500" step="1" class="modal-control">
                         <div id="sim-echelon-hint" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">Détection automatique active (valeur issue du bulletin).</div>
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                        <label for="sim-sft" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
                             SFT brut simulé (€)
                             <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver le SFT réel.</span>
                         </label>
-                        <input type="number" id="sim-sft" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.01" class="modal-control">
+                        <input type="number" id="sim-sft" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" min="0" max="2000" step="0.01" class="modal-control">
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                        <label for="sim-isr" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
                             ISR part fixe simulée (€)
                             <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver la part fixe réelle.</span>
                         </label>
-                        <input type="number" id="sim-isr" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.01" class="modal-control">
+                        <input type="number" id="sim-isr" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" min="0" max="5000" step="0.01" class="modal-control">
                     </div>
 
                     <div style="margin-bottom: 0.8rem;">
-                        <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                        <label for="sim-taux" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
                             Taux de prélèvement à la source simulé (%)
                             <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal; display: block;">Facultatif : laisser vide pour conserver le taux réel.</span>
                         </label>
-                        <input type="number" id="sim-taux" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" step="0.1" class="modal-control">
+                        <input type="number" id="sim-taux" oninput="onSimulationInput()" placeholder="Automatique (détecté sur le bulletin)" min="0" max="50" step="0.1" class="modal-control">
                     </div>
 
                     <details style="margin-top: 0.8rem; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 0.8rem; background: var(--input-bg);">
                         <summary style="font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--text-secondary);">⚙️ Paramètres avancés (Point d'indice et PMSS)</summary>
                         <div style="margin-top: 0.6rem;">
-                            <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Valeur simulée du point d'indice (€)</label>
-                            <input type="number" id="adv-point-indice" oninput="onSimulationInput()" placeholder="Par défaut : historique INSEE" step="0.00001" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
+                            <label for="adv-point-indice" style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Valeur simulée du point d'indice (€)</label>
+                            <input type="number" id="adv-point-indice" oninput="onSimulationInput()" placeholder="Par défaut : historique INSEE" min="3" max="10" step="0.00001" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
                         </div>
                         <div style="margin-top: 0.6rem;">
-                            <label style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Plafond Sécurité Sociale - PMSS (€)</label>
-                            <input type="number" id="adv-pmss" oninput="onSimulationInput()" placeholder="Par défaut : 4005.00" step="1" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
+                            <label for="adv-pmss" style="font-size: 0.8rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Plafond Sécurité Sociale - PMSS (€)</label>
+                            <input type="number" id="adv-pmss" oninput="onSimulationInput()" placeholder="Par défaut : 4005.00" min="2000" max="10000" step="1" class="modal-control" style="font-size:0.85rem; padding:0.4rem;">
                         </div>
                     </details>
                 </div>
@@ -4016,26 +4179,26 @@
     </div>
 
     <!-- Modal Correction Manuelle de Bulletin -->
-    <div id="correction-modal" class="modal-overlay">
+    <div id="correction-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="correction-modal-title">
         <div class="modal-content" style="max-width: 500px;">
-            <button onclick="document.getElementById('correction-modal').style.display='none'" class="modal-close-btn">&times;</button>
-            <h2 class="modal-title">✏️ Ajustement Manuel — <span id="corr-month-title"></span></h2>
+            <button type="button" onclick="closeModal('correction-modal')" class="modal-close-btn" aria-label="Fermer">&times;</button>
+            <h2 id="correction-modal-title" class="modal-title">✏️ Ajustement Manuel — <span id="corr-month-title"></span></h2>
             <form id="correction-form" onsubmit="submitCorrection(event)">
                 <input type="hidden" id="corr-date">
                 <div style="margin-bottom: 0.8rem;">
-                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Payé Réel Perçu (€)</label>
-                    <input type="number" id="corr-net-paye" step="0.01" class="modal-control">
+                    <label for="corr-net-paye" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Payé Réel Perçu (€)</label>
+                    <input type="number" id="corr-net-paye" min="0" max="50000" step="0.01" class="modal-control">
                 </div>
                 <div style="margin-bottom: 0.8rem;">
-                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Fiscal / Avant Impôt (€)</label>
-                    <input type="number" id="corr-net-avant" step="0.01" class="modal-control">
+                    <label for="corr-net-avant" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Fiscal / Avant Impôt (€)</label>
+                    <input type="number" id="corr-net-avant" min="0" max="50000" step="0.01" class="modal-control">
                 </div>
                 <div style="margin-bottom: 0.8rem;">
-                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Social (€)</label>
-                    <input type="number" id="corr-net-social" step="0.01" class="modal-control">
+                    <label for="corr-net-social" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Net Social (€)</label>
+                    <input type="number" id="corr-net-social" min="0" max="50000" step="0.01" class="modal-control">
                 </div>
                 <div style="margin-bottom: 1rem;">
-                    <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Commentaire / Justification</label>
+                    <label for="corr-comment" style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Commentaire / Justification</label>
                     <input type="text" id="corr-comment" placeholder="Ex: Régularisation acompte ou rappel" class="modal-control">
                 </div>
                 <div style="display: flex; gap: 8px;">
@@ -4578,7 +4741,7 @@
         async function submitSimulation(e) {
             if (e) e.preventDefault();
             await saveSimulationConfigAsync();
-            document.getElementById('settings-modal').style.display = 'none';
+            closeModal('settings-modal');
         }
 
         async function resetSimulation() {
@@ -4665,7 +4828,43 @@
             }
         }
 
-        function openCorrectionModal(dateKey) {
+        const MODAL_TRIGGERS = {};
+
+        function openModal(modalId, triggerEl) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            MODAL_TRIGGERS[modalId] = triggerEl || document.activeElement;
+            modal.style.display = 'flex';
+            const focusable = modal.querySelector('button, [href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])');
+            if (focusable && typeof focusable.focus === 'function') {
+                focusable.focus();
+            }
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal || modal.style.display === 'none' || !modal.style.display) return;
+            modal.style.display = 'none';
+            const trigger = MODAL_TRIGGERS[modalId];
+            delete MODAL_TRIGGERS[modalId];
+            if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+                trigger.focus();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            for (const id of ['correction-modal', 'settings-modal', 'readme-modal']) {
+                const m = document.getElementById(id);
+                if (m && m.style.display && m.style.display !== 'none') {
+                    e.preventDefault();
+                    closeModal(id);
+                    break;
+                }
+            }
+        });
+
+        function openCorrectionModal(dateKey, triggerEl) {
             const d = rawData.find(item => item.date === dateKey);
             if (!d) return;
 
@@ -4676,7 +4875,7 @@
             document.getElementById('corr-net-social').value = d.net_social ? d.net_social.toFixed(2) : '';
             document.getElementById('corr-comment').value = d.note_correction || '';
 
-            document.getElementById('correction-modal').style.display = 'flex';
+            openModal('correction-modal', triggerEl);
         }
 
         async function submitCorrection(e) {
@@ -4734,7 +4933,7 @@
                 }
             } catch (err) {}
 
-            document.getElementById('correction-modal').style.display = 'none';
+            closeModal('correction-modal');
             recalculateAll_JS();
         }
 
@@ -4771,7 +4970,7 @@
                 }
             } catch (err) {}
 
-            document.getElementById('correction-modal').style.display = 'none';
+            closeModal('correction-modal');
             recalculateAll_JS();
         }
     </script>
